@@ -82,7 +82,7 @@ def test_thermische_leistung():
     assert E.thermische_leistung_w(d, "Entfrosten", 2.0, 1.0) == 0.0
     assert E.thermische_leistung_w(d, "Aus", 2.0, 1.0) == 0.0
     assert E.thermische_leistung_w({**d, "par20": 0}, "Heizen", 2.0, 1.0) == 0.0
-    assert E.thermische_leistung_w({**d, "par20": None}, "Heizen", 2.0, 1.0) == 0.0
+    assert E.thermische_leistung_w({**d, "par20": None}, "Heizen", 2.0, 1.0) is None
     assert E.thermische_leistung_w({**d, "par5": 36.0}, "Heizen", 2.0, 1.0) == 0.0
     # Fehlende Temperaturen
     assert E.thermische_leistung_w({"par4": 35.0}, "Heizen", 2.0, 1.0) is None

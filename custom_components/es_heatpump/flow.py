@@ -23,6 +23,7 @@ the fallback.
 """
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from .const import (
@@ -87,16 +88,13 @@ def flow_from_entity(state: Any) -> tuple[float | None, str]:
         wert = float(roh)
     except (TypeError, ValueError):
         return None, f"Volumenstrom-Entity liefert keinen Zahlenwert: {roh!r}"
-    if wert < 0:
-        return None, f"Volumenstrom negativ ({wert})"
+    if not math.isfinite(wert) or wert < 0:
+        return None, f"Volumenstrom ungültig ({wert})"
 
     einheit = (getattr(state, "attributes", {}) or {}).get("unit_of_measurement")
     faktor = FLOW_ENTITY_UNITS_TO_M3H.get(einheit)
     if faktor is None:
-        # Ohne bekannte Einheit m³/h annehmen, aber in der Begruendung sagen
-        return wert, (
-            f"{wert:g} (Einheit {einheit!r} unbekannt, als m³/h gewertet)"
-        )
+        return None, f"Einheit {einheit!r} unbekannt"
     return wert * faktor, f"{wert:g} {einheit} = {wert * faktor:.3f} m³/h"
 
 
@@ -121,7 +119,7 @@ def active_flow_rate(
     #                  Vorzeichen
     if mode in ("Aus", "Entfrosten", "Kuehlen", "Brauchwasser + Kuehlen"):
         return 0.0
-    if live_flow is not None and live_flow > 0:
+    if live_flow is not None and live_flow >= 0:
         return live_flow
     if mode == "Brauchwasser":
         return flow_dhw

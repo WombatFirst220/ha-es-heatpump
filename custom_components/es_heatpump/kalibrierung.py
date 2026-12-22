@@ -146,8 +146,9 @@ class LadungsKalibrierung:
     sich am Ergebnis etwas geaendert hat (Ladung gewertet oder verworfen).
     """
 
-    def __init__(self, speicher_l: float) -> None:
+    def __init__(self, speicher_l: float, kreis_l: float = 0) -> None:
         self.speicher_l = float(speicher_l)
+        self.kreis_l = kreis_l
         self.ladungen: list[dict[str, Any]] = []
         self.letzte_verworfen: str | None = None
         self._ladung: _Ladung | None = None
@@ -161,7 +162,12 @@ class LadungsKalibrierung:
         """Median der gueltigen Ladungen in m³/h, oder ``None``."""
         if len(self.ladungen) < MIN_LADUNGEN:
             return None
-        return median(l["m3h"] for l in self.ladungen)
+        values = [row["m3h"] for row in self.ladungen]
+        center = median(values)
+        if len(values) >= 5:
+            mad = median(abs(v - center) for v in values)
+            values = [v for v in values if abs(v-center) <= max(3*mad, .15*center)]
+        return median(values)
 
     @property
     def laeuft(self) -> bool:
@@ -191,13 +197,19 @@ class LadungsKalibrierung:
             if integral <= 0:
                 continue
             eintrag["m3h"] = self._rechne(anstieg, integral)
-            uebernommen.append(eintrag)
+            if PLAUSIBEL_M3H[0] <= eintrag["m3h"] <= PLAUSIBEL_M3H[1]:
+                uebernommen.append(eintrag)
         self.ladungen = uebernommen
 
     def _rechne(self, anstieg_k: float, integral_kh: float) -> float:
-        return round(self.speicher_l / 1000.0 * anstieg_k / integral_kh, 3)
+        return round((self.speicher_l + self.kreis_l) / 1000.0 * anstieg_k / integral_kh, 3)
 
     # -- Messpunkte ----------------------------------------------------
+    def quellenwechsel(self):
+        if self._ladung is not None:
+            self._ladung = None
+            self.letzte_verworfen = "Messquelle gewechselt"
+
     def messpunkt(self, t: float, betriebsart: str | None, data: dict[str, Any]) -> bool:
         if not self.aktiv:
             return False
@@ -215,6 +227,9 @@ class LadungsKalibrierung:
             return False
 
         if ladung.t_ende is None:
+            if not laedt and t - ladung.t_letzt > MAX_LUECKE_S and not ladung.fehler:
+                ladung.fehler = "Datenluecke am Ladeende"
+                return self._abschliessen()
             if laedt:
                 ladung.punkt(t, tw, spreizung)
                 return False
@@ -227,7 +242,7 @@ class LadungsKalibrierung:
             # weiter im Nachlauf
 
         # Nachlauf: Tw haengt nach, Maximum suchen
-        if tw is not None:
+        if not laedt and t - ladung.t_ende <= NACHLAUF_S and tw is not None:
             ladung.tw_max = max(ladung.tw_max, tw)
         if laedt or t - ladung.t_ende >= NACHLAUF_S:
             fertig = self._abschliessen()

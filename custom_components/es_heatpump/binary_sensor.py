@@ -8,7 +8,7 @@
 
 Die Betriebsart kommt aus ``mode.resolve_betriebsart`` - derselben Rechnung
 samt Zwischenspeicher, die auch die Sensoren nutzen. Die Takt-Erkennung liest
-den Verdichter-Zaehler der gemeinsamen ``EnergieBilanz`` (sensor.py), damit
+den Verdichter-Zaehler der gemeinsamen ``EnergieBilanz`` (balance.py), damit
 Starts nicht doppelt gezaehlt werden.
 
 Entity-IDs ``binary_sensor.es_hp_<slug>``, unique_id
@@ -53,10 +53,10 @@ async def async_setup_entry(
 ) -> None:
     daten = hass.data[DOMAIN][entry.entry_id]
     coordinator: ESHeatpumpCoordinator = daten["api"]
-    username = entry.data[CONF_USERNAME]
+    username = entry.data.get("entity_namespace") or entry.data.get(CONF_USERNAME)
     settings = daten.get("settings")
     info = baue_device_info(
-        username, coordinator._base_url, coordinator.stammdaten,
+        username, coordinator._base_url if coordinator.source_mode != "local" else "", coordinator.stammdaten,
         settings.data if settings is not None else None,
     )
     o = messoptionen(entry)

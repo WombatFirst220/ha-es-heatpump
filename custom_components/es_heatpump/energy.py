@@ -143,9 +143,7 @@ def leistung_in_w(roh: Any, einheit: str | None = None) -> float | None:
 
     Betrag wie beim Spiegel-Sensor ``sensor.es_hp_leistung_elektrisch``: Viele
     Zaehler melden den Bezug negativ. ``unknown``/``unavailable`` und alles
-    Nicht-Numerische ergeben ``None``. Eine Entity in kW wird umgerechnet -
-    der Spiegel-Sensor tut das nicht, fuer einen Zaehler waere der Faktor
-    1000 aber fatal.
+    Nicht-Numerische ergeben ``None``. Eine Entity in kW wird auch für COP und Spiegel umgerechnet.
     """
     if roh in (None, "", "unknown", "unavailable"):
         return None
@@ -197,9 +195,11 @@ def thermische_leistung_w(
     """
     data = data or {}
     vor, rue, freq = data.get("par4"), data.get("par5"), data.get("par20")
-    if vor is None or rue is None:
+    if vor is None or rue is None or min(vor, rue) <= -99:
         return None
-    if not freq or freq <= 0:
+    if freq is None:
+        return None
+    if freq <= 0:
         return 0.0
     fluss = active_flow_rate(betriebsart, flow_heating, flow_dhw, live_flow)
     if fluss <= 0:

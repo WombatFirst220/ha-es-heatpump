@@ -1,7 +1,23 @@
 {
   "config": {
     "step": {
-      "user": {
+      "reauth_confirm": {
+        "title": "ES Värmepump – logga in igen",
+        "description": "Portalen myheatpump.com avvisade de sparade inloggningsuppgifterna för {username}. Ange det aktuella lösenordet för att fortsätta.",
+        "data": {
+          "password": "Lösenord"
+        }
+      },
+      "reconfigure": {
+        "title": "ES Värmepump – Konfigurera om",
+        "description": "Ändra portal-URL och inloggningsuppgifter för denna post (för närvarande {username}). Inloggningen kontrolleras innan något sparas. Säkerhetskopior, energiräknare och historik behålls; ändras användarnamnet behåller entiteter och enhet sina entitets-ID:n.",
+        "data": {
+          "username": "Användarnamn (e-postadress)",
+          "password": "Lösenord",
+          "base_url": "Portal-URL"
+        }
+      },
+      "cloud": {
         "title": "ES Värmepump – Inloggningsuppgifter",
         "description": "Ange dina inloggningsuppgifter för myheatpump.com-portalen. Integrationen loggar in automatiskt och hämtar alla sensordata. Har du ett EU-konto? Välj https://eu.myheatpump.com i listan.",
         "data": {
@@ -23,33 +39,46 @@
           "backup_keep": "Antal säkerhetskopior att behålla (0 = obegränsat). Säkerhetskopior tagna före en skrivning eller återställning raderas aldrig."
         }
       },
-      "reauth_confirm": {
-        "title": "ES Värmepump – logga in igen",
-        "description": "Portalen myheatpump.com avvisade de sparade inloggningsuppgifterna för {username}. Ange det aktuella lösenordet för att fortsätta.",
-        "data": {
-          "password": "Lösenord"
+      "user": {
+        "menu_options": {
+          "cloud": "Portal / hybrid",
+          "local": "Lokala sensorer"
         }
       },
-      "reconfigure": {
-        "title": "ES Värmepump – Konfigurera om",
-        "description": "Ändra portal-URL och inloggningsuppgifter för denna post (för närvarande {username}). Inloggningen kontrolleras innan något sparas. Säkerhetskopior, energiräknare och historik behålls; ändras användarnamnet behåller entiteter och enhet sina entitets-ID:n.",
+      "device": {
+        "title": "Välj värmepump",
         "data": {
-          "username": "Användarnamn (e-postadress)",
-          "password": "Lösenord",
-          "base_url": "Portal-URL"
+          "device_key": "Enhet (mn / devid)"
+        }
+      },
+      "local": {
+        "title": "Lokala sensorer",
+        "data": {
+          "local_par4": "Framledning °C",
+          "local_par5": "Retur °C",
+          "local_par20": "Kompressor Hz",
+          "local_par1": "Drift 0–5",
+          "local_par7": "Varmvatten °C",
+          "local_par8": "Buffert °C",
+          "local_par24": "Ute °C",
+          "local_par11": "Rum °C",
+          "flow_rate": "Flöde värmekrets (m³/h)",
+          "flow_rate_dhw": "Flöde varmvattenkrets (m³/h)"
         }
       }
     },
     "error": {
       "invalid_auth": "Inloggning misslyckades — fel användarnamn eller lösenord.",
       "cannot_connect": "Anslutning till portalen misslyckades. Kontrollera URL (EU-användare: https://eu.myheatpump.com) och nätverket.",
-      "unknown": "Okänt fel — kontrollera Home Assistant-loggarna."
+      "unknown": "Okänt fel — kontrollera Home Assistant-loggarna.",
+      "invalid_local": "Kontrollera givare, enheter och ålder."
     },
     "abort": {
       "already_configured": "Denna värmepump är redan konfigurerad.",
       "reauth_successful": "Inloggningsuppgifterna har uppdaterats, integrationen startas om.",
       "reconfigure_successful": "Inställningarna har sparats, integrationen startas om.",
-      "benutzer_bereits_eingerichtet": "En annan ES Heatpump-post använder redan detta användarnamn. Ta bort den posten först eller välj ett annat användarnamn."
+      "benutzer_bereits_eingerichtet": "En annan ES Heatpump-post använder redan detta användarnamn. Ta bort den posten först eller välj ett annat användarnamn.",
+      "local_options": "Ändra lokala givare i inställningarna."
     }
   },
   "options": {
@@ -74,7 +103,25 @@
           "backup_interval_h": "Automatisk säkerhetskopia (timmar)",
           "backup_keep": "Antal säkerhetskopior att spara",
           "base_url": "Portal-URL",
-          "scan_interval": "Uppdateringsintervall (sekunder)"
+          "scan_interval": "Uppdateringsintervall (sekunder)",
+          "heat_meter": "Bruttovärme (kWh)",
+          "price_sensor": "Elpris (EUR/kWh)",
+          "pv_surplus": "Solöverskott (W)",
+          "humidity_sensor": "Luftfuktighet ute (%)",
+          "forecast_sensor": "Temperaturprognos (°C)",
+          "circuit_l": "Effektiv kretsvolym (l)",
+          "reference_price": "Referenspris (EUR/kWh)",
+          "pv_threshold": "Solgräns (W)",
+          "local_par4": "Framledning °C",
+          "local_par5": "Retur °C",
+          "local_par20": "Kompressor Hz",
+          "local_par1": "Drift 0–5",
+          "local_par7": "Varmvatten °C",
+          "local_par8": "Buffert °C",
+          "local_par24": "Ute °C",
+          "local_par11": "Rum °C",
+          "source_mode": "Mätkälla",
+          "local_max_age": "Högsta ålder (s)"
         },
         "data_description": {
           "model": "Valet fyller i det nominella flödet från databladet.",
@@ -106,7 +153,15 @@
               "energy_entity": "Värmepumpens elmätare (kWh)",
               "flow_entity": "Flödessensor",
               "dhw_margin_k": "Tröskel för varmvatten",
-              "mode_source_entity": "Källa för driftläge"
+              "mode_source_entity": "Källa för driftläge",
+              "heat_meter": "Bruttovärme (kWh)",
+              "price_sensor": "Elpris (EUR/kWh)",
+              "pv_surplus": "Solöverskott (W)",
+              "humidity_sensor": "Luftfuktighet ute (%)",
+              "forecast_sensor": "Temperaturprognos (°C)",
+              "circuit_l": "Effektiv kretsvolym (l)",
+              "reference_price": "Referenspris (EUR/kWh)",
+              "pv_threshold": "Solgräns (W)"
             },
             "data_description": {
               "model": "Valet fyller i det nominella flödet från databladet.",
@@ -151,11 +206,24 @@
             "name": "Anslutning till portalen",
             "data": {
               "base_url": "Portal-URL",
-              "scan_interval": "Uppdateringsintervall (sekunder)"
+              "scan_interval": "Uppdateringsintervall (sekunder)",
+              "local_par4": "Framledning °C",
+              "local_par5": "Retur °C",
+              "local_par20": "Kompressor Hz",
+              "local_par1": "Drift 0–5",
+              "local_par7": "Varmvatten °C",
+              "local_par8": "Buffert °C",
+              "local_par24": "Ute °C",
+              "local_par11": "Rum °C",
+              "source_mode": "Mätkälla",
+              "local_max_age": "Högsta ålder (s)"
             }
           }
         }
       }
+    },
+    "error": {
+      "invalid_local": "Kontrollera givare, enheter och ålder."
     }
   },
   "selector": {
@@ -180,11 +248,27 @@
     },
     "cop_unplausibel": {
       "title": "Orimlig COP – kontrollera flödet",
-      "description": "Aktuell COP har legat under 1 i flera mätningar i följd medan värmepumpen var i drift (senaste värde: {cop}). Det är fysikaliskt omöjligt – enheten skulle avge mindre värme än den tar upp i el.\n\nTermisk effekt och COP beräknas från det inställda flödet (för närvarande {volumenstrom} m³/h), som nästan säkert är för lågt. Nominellt värde enligt databladet: {richtwert}.\n\nKorrigera det i integrationens alternativ under \"Mätning och beräkning → Flöde värmekrets\" (eller välj din modell). Detta meddelande försvinner av sig självt så snart COP är rimlig igen."
+      "description": "Kontrollera mätvärden och flöde (COP {cop}, {volumenstrom} m³/h, {richtwert})."
     },
     "cop_unplausibel_warmwasser": {
       "title": "Orimlig COP vid varmvatten – kontrollera varmvattenflödet",
-      "description": "Under varmvattenberedning har aktuell COP legat under 1 i flera mätningar i rad (senaste värde: {cop}). Det är fysikaliskt omöjligt.\n\nI varmvattendrift beräknas den termiska effekten från det inställda flödet i varmvattenkretsen (just nu {volumenstrom} m³/h), som nästan säkert är för lågt. Den inbyggda cirkulationspumpen P0 försörjer både värme- och varmvattenkretsen. Om displayen inte visar ett annat pumpsteg för varmvatten motsvarar varmvattenflödet ungefär värmekretsens (just nu {heizkreis} m³/h). Nominellt värde enligt databladet: {richtwert}.\n\nKorrigera det i integrationens alternativ under \"Mätning och beräkning → Flöde varmvattenkrets\". Meddelandet försvinner av sig självt när COP är rimlig igen."
+      "description": "Kontrollera mätvärden och flöde (COP {cop}, {volumenstrom} m³/h, {richtwert}). Flöde varmvattenkrets ↔ Flöde värmekrets ({heizkreis} m³/h)."
+    },
+    "monitor_restore_pending": {
+      "title": "Väntar på återställning",
+      "description": "Kontrollera mätvärden, anslutning och inställningar på regulatorn."
+    },
+    "monitor_frozen": {
+      "title": "Oförändrade mätvärden",
+      "description": "Kontrollera mätvärden, anslutning och inställningar på regulatorn."
+    },
+    "monitor_power_mismatch": {
+      "title": "El vid stillestånd",
+      "description": "Kontrollera mätvärden, anslutning och inställningar på regulatorn."
+    },
+    "monitor_low_spread": {
+      "title": "Liten temperaturskillnad",
+      "description": "Kontrollera mätvärden, anslutning och inställningar på regulatorn."
     }
   },
   "entity": {
@@ -580,7 +664,68 @@
         }
       },
       "volumenstrom_kalibriert": {
-        "name": "Uppmätt flöde"
+        "name": "Beräknat flöde från varmvattenkörningar"
+      },
+      "anlagenstatus": {
+        "name": "Anläggningsstatus",
+        "state": {
+          "ok": "Normal",
+          "missing": "Mätvärden saknas",
+          "meter_missing": "Värmemätare saknas",
+          "cycling": "Täta starter",
+          "no_flow": "Inget flöde",
+          "power_mismatch": "El vid stillestånd",
+          "low_spread": "Liten temperaturskillnad",
+          "long_dhw": "Lång varmvattenkörning",
+          "long_defrost": "Lång avfrostning",
+          "frozen": "Oförändrade mätvärden",
+          "flow_fallback": "Reservflöde",
+          "cloud_fallback": "Molnreserv",
+          "price_missing": "Elpris saknas",
+          "restore_pending": "Väntar på återställning",
+          "frequent_defrost": "Tät avfrostning",
+          "efficiency_drop": "Sänkt verkningsgrad",
+          "target_missed": "Varmvattenmål ej nått"
+        }
+      },
+      "messwertalter": {
+        "name": "Tid sedan mätvärdet ändrades"
+      },
+      "abtauungen_heute": {
+        "name": "Avfrostningar idag"
+      },
+      "abtaudauer": {
+        "name": "Avfrostningstid"
+      },
+      "abtauenergie": {
+        "name": "Värmeförlust vid avfrostning"
+      },
+      "abtaustrom": {
+        "name": "El för avfrostning"
+      },
+      "waerme_netto": {
+        "name": "Nettovärme"
+      },
+      "arbeitszahl_netto": {
+        "name": "Nettovärmefaktor"
+      },
+      "heizvergleich": {
+        "name": "Väderkorrigerad effektförändring"
+      },
+      "stromkosten": {
+        "name": "Elkostnad"
+      },
+      "waermepreis": {
+        "name": "Värmepris"
+      },
+      "ladefenster": {
+        "name": "Varmvattenperiod",
+        "state": {
+          "solar": "Solöverskott",
+          "cheap": "Lågt pris",
+          "regular": "Normal",
+          "no_data": "Inga data"
+        }
       }
     },
     "switch": {
@@ -788,6 +933,21 @@
         "eintrag": {
           "name": "Enhet",
           "description": "Behövs bara om flera enheter är konfigurerade."
+        }
+      }
+    },
+    "warmwasser_temporaer": {
+      "name": "Tillfällig varmvattentemperatur",
+      "description": "Återställer endast vid oförändrat mål.",
+      "fields": {
+        "eintrag": {
+          "name": "Post"
+        },
+        "temperatur": {
+          "name": "Temperatur"
+        },
+        "minuten": {
+          "name": "Minuter"
         }
       }
     }

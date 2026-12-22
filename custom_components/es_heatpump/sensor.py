@@ -27,7 +27,6 @@ Namen und Zustaende (GitHub-Issue #6): ``_attr_has_entity_name = True`` plus
 from __future__ import annotations
 
 import logging
-from datetime import timedelta
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -38,19 +37,17 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_USERNAME
-from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.device_registry import DeviceInfo
-from homeassistant.helpers.event import (
-    async_track_state_change_event,
-    async_track_time_interval,
-)
-from homeassistant.util import dt as dt_util
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from .balance import EnergieBilanz, _live_flow
 from .device import baue_device_info
+from .monitoring import Monitor, Metric, METRICS
+from .performance import calibration_stats
 
 from .const import (
     BETRIEBSART_STATE_KEYS,
@@ -77,9 +74,6 @@ from .const import (
     DEFAULT_FLOW_RATE,
     DEFAULT_FLOW_RATE_DHW,
     DEFAULT_DHW_MARGIN_K,
-    DEVICE_MANUFACTURER,
-    DEVICE_MODEL,
-    DEVICE_NAME,
     DOMAIN,
     PARAMETER_SENSORS,
     TEMP_SENTINEL,
@@ -101,31 +95,17 @@ from .plausibilitaet import (
     cop_issue_schluessel,
     richtwert_text,
 )
-from .flow import active_flow_rate as _active_flow_rate, flow_from_entity
+from .flow import active_flow_rate as _active_flow_rate
 from .kalibrierung import (
     KALIBRIERUNG_AUS,
-    LadungsKalibrierung,
-    wirksame_volumenstroeme,
 )
 from .energy import (
     ART_ELEKTRISCH,
-    ART_THERMISCH,
     ENERGIE_ZAEHLER,
     GESAMT,
-    MAX_LUECKE_ELEKTRISCH_S,
-    MAX_LUECKE_THERMISCH_S,
-    MAX_LUECKE_VERDICHTER_S,
-    METHODE_LINKS,
-    METHODE_TRAPEZ,
-    EnergieZaehler,
-    VerdichterZaehler,
-    ZaehlerstandFolger,
     carnot_guetegrad as _carnot_guetegrad,
-    energie_in_kwh,
-    kategorie_von,
     leistung_in_w,
     thermische_leistung_w,
-    verdichter_steht,
 )
 
 
@@ -136,13 +116,6 @@ from .energy import (
 # Die Aufloesung der Betriebsart (par1, externe Entity, Ableitung) samt
 # Zwischenspeicher steht seit v4.1.0 in mode.py - die Binaersensoren brauchen
 # sie ebenso. Die alten Namen bleiben hier als Aliase erhalten.
-
-def _live_flow(hass: HomeAssistant, flow_entity: str | None) -> tuple[float | None, str]:
-    """Read the optional live flow sensor, converted to m³/h."""
-    if not flow_entity:
-        return None, "keine Volumenstrom-Entity konfiguriert"
-    return flow_from_entity(hass.states.get(flow_entity))
-
 
 # Temperaturdifferenz-Geraeteklasse (v4.0.1). TEMPERATURE_DELTA gibt es erst in
 # neueren HA-Versionen; ohne sie lieber gar keine Klasse als "temperature" -
@@ -175,13 +148,13 @@ async def async_setup_entry(
     # einzelnen Koordinators - Messwerte, Konfiguration, Sicherungsablage.
     _daten = hass.data[DOMAIN][entry.entry_id]
     coordinator: ESHeatpumpCoordinator = _daten["api"]
-    username = entry.data[CONF_USERNAME]
+    username = entry.data.get("entity_namespace") or entry.data.get(CONF_USERNAME)
 
     # Modell, Seriennummer und Firmware kommen seit v3.0.0 aus dem Portal.
     _settings = _daten.get("settings")
     device_info = baue_device_info(
         username,
-        coordinator._base_url,
+        coordinator._base_url if coordinator.source_mode != "local" else "",
         coordinator.stammdaten,
         _settings.data if _settings is not None else None,
     )
@@ -198,10 +171,19 @@ async def async_setup_entry(
     # Rechen-Sensoren fragen sie nach dem wirksamen Volumenstrom.
     bilanz = bilanz_fuer(hass, entry)
 
-    entities: list[SensorEntity] = []
+    monitor = Monitor(hass, entry, bilanz)
+    await monitor.load()
+    bilanz.monitor = monitor
+    bilanz.kalibrierung.kreis_l = float(entry.options.get("circuit_l", 0))
+    entities: list[SensorEntity] = [
+        Metric(monitor, device_info, username, slug) for slug in METRICS
+    ]
+    bilanz._bei_abruf()
 
     # ── Raw parameter sensors ────────────────────────────────────────────
     for par_id, meta in PARAMETER_SENSORS.items():
+        if coordinator.source_mode == "local" and not coordinator.inputs.get("local_" + par_id):
+            continue
         entities.append(
             ESHeatpumpSensor(
                 coordinator=coordinator,
@@ -253,8 +235,9 @@ async def async_setup_entry(
         entities.append(VolumenstromKalibriertSensor(bilanz, device_info, username))
 
     # ── Stammdaten und Sicherungsstand (v3.0.0) ──────────────────────────
-    entities.append(StammdatenSensor(coordinator, device_info, username))
-    if _settings is not None:
+    if coordinator.source_mode != "local":
+        entities.append(StammdatenSensor(coordinator, device_info, username))
+    if _settings is not None and coordinator.source_mode != "local":
         entities.append(SicherungenSensor(_settings, device_info, username))
 
     # ── Energiezaehler fuer die Auswertungsseite ─────────────────────────
@@ -656,9 +639,11 @@ class COPSensor(
         if not self._power_entity:
             return None, mode, 0.0
         vor, rue, freq = data.get("par4"), data.get("par5"), data.get("par20")
-        if vor is None or rue is None:
+        if vor is None or rue is None or min(vor, rue) <= -99:
             return None, mode, 0.0
-        if not freq or freq <= 0:
+        if freq is None:
+            return None, mode, 0.0
+        if freq <= 0:
             return 0.0, mode, 0.0
 
         live, _ = _live_flow(self._hass, self._flow_entity)
@@ -671,9 +656,8 @@ class COPSensor(
         state = self._hass.states.get(self._power_entity)
         if state is None or state.state in ("unknown", "unavailable"):
             return None, mode, active_flow
-        try:
-            elec_w = abs(float(state.state))
-        except (ValueError, TypeError):
+        elec_w = leistung_in_w(state.state, state.attributes.get("unit_of_measurement"))
+        if elec_w is None:
             return None, mode, active_flow
         if elec_w < 50:    # below this we treat the heatpump as effectively idle
             return 0.0, mode, active_flow
@@ -691,29 +675,12 @@ class COPSensor(
         if cop is None or cop <= 0:
             return cop
 
-        # Plausibilitaetspruefung: Ein COP unter 1 bedeutet, die Maschine gaebe
-        # weniger Waerme ab als sie Strom aufnimmt - physikalisch unmoeglich.
-        # Da die thermische Leistung aus dem EINGESTELLTEN Volumenstrom
-        # gerechnet wird, ist praktisch immer dieser zu niedrig. Einmal pro
-        # Neustart warnen, nicht bei jedem Messwert. Den Reparaturhinweis
-        # (v4.1.0) verwaltet _pruefe_plausibilitaet je Portalabruf.
         if cop < 1.0 and not self._warned_implausible:
             self._warned_implausible = True
             _LOGGER.warning(
-                "ES Heatpump: COP %.2f im Betrieb (%s) ist physikalisch unmoeglich. "
-                "Die thermische Leistung wird aus dem eingestellten Volumenstrom "
-                "berechnet (aktuell %.2f m3/h) - dieser Wert ist zu niedrig. "
-                "Richtwert aus dem Datenblatt der AWC-R32-M-Serie, Zeile "
-                "'Zulaessiger Wasserdurchfluss Min/Nominal': AWC6 1.01, AWC9 1.55, "
-                "AWC12 2.02, AWC15 2.59, AWC19 3.28 m3/h (Nominalwert). "
-                "In den Integrationsoptionen unter '%s' korrigieren.%s",
+                "ES Heatpump: COP %.2f (%s). Volumenstrom (%.2f m³/h), "
+                "Spreizung, Betriebswechsel und Strommessung prüfen.",
                 cop, mode, active_flow,
-                "Volumenstrom Brauchwasserkreis" if mode == "Brauchwasser"
-                else "Volumenstrom Heizkreislauf",
-                (" Die Umwaelzpumpe P0 versorgt Heiz- und Warmwasserkreis; ohne "
-                 "abweichende Pumpenstufe am Display ist der Warmwasser-"
-                 f"Volumenstrom etwa der des Heizkreises ({self._flow_heating:.2f} m3/h).")
-                if mode == "Brauchwasser" else "",
             )
         elif cop >= 1.0:
             self._warned_implausible = False
@@ -904,7 +871,7 @@ class BetriebsartCalcSensor(
         # so we can later identify a native mode field without code changes.
         raw_meta = (self.coordinator.data or {}).get("_raw_meta")
         if raw_meta:
-            attrs["api_response_meta"] = raw_meta
+            attrs["api_response_meta"] = sorted(raw_meta)
         return attrs
 
 
@@ -961,10 +928,8 @@ class ElectricalPowerMirrorSensor(
         state = self._hass.states.get(self._power_entity)
         if state is None or state.state in ("unknown", "unavailable"):
             return None
-        try:
-            return round(abs(float(state.state)), 1)
-        except (ValueError, TypeError):
-            return None
+        power = leistung_in_w(state.state, state.attributes.get("unit_of_measurement"))
+        return round(power, 1) if power is not None else None
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -1095,219 +1060,6 @@ class SicherungenSensor(CoordinatorEntity, SensorEntity):
 # Die Rechnung steht HA-frei in energy.py. Hier stehen nur die Anbindung an
 # Zustandsaenderungen und Portalabrufe sowie die Entities, deren Zaehlerstaende
 # die Langzeitstatistik von Home Assistant zu Tag/Woche/Monat/Jahr verdichtet.
-
-# Takt, in dem die elektrische Leistung auch ohne Zustandsaenderung
-# fortgeschrieben wird. Ein Shelly meldet bei gleichbleibender Last mitunter
-# minutenlang nichts - ohne Takt fiele so ein Intervall unter die Lueckenregel.
-_TAKT_ELEKTRISCH = timedelta(minutes=1)
-
-# Mindestabstand zwischen zwei Zustandsschreibungen der elektrischen Zaehler.
-# Ein Shelly meldet mitunter jede Sekunde; jede Meldung als drei neue Zustaende
-# in den Recorder zu schreiben, blaehte die Datenbank auf. Gerechnet wird
-# trotzdem bei jeder Meldung - nur das Schreiben wird gebuendelt, der Takt oben
-# holt Liegengebliebenes spaetestens nach einer Minute nach.
-_MIN_SCHREIBABSTAND_ELEKTRISCH_S = 55.0
-
-
-class EnergieBilanz:
-    """Haelt die Zaehler einer Anlage und versorgt sie mit Messpunkten."""
-
-    def __init__(
-        self,
-        hass: HomeAssistant,
-        coordinator: ESHeatpumpCoordinator,
-        power_entity: str | None,
-        mode_source: str | None,
-        dhw_margin_k: float,
-        flow_heating: float,
-        flow_dhw: float,
-        flow_entity: str | None,
-        energy_entity: str | None = None,
-        speicher_l: float = 0.0,
-        kalibrier_modus: str = KALIBRIERUNG_AUS,
-    ) -> None:
-        self.hass = hass
-        self.coordinator = coordinator
-        self.power_entity = power_entity
-        # Stromzaehler (kWh, v4.0.1): Ist er gesetzt, schreiben dessen
-        # Zaehlerstands-Zuwaechse die elektrischen Zaehler fort, und die
-        # Leistung wird dafuer nicht mehr integriert.
-        self.energy_entity = energy_entity
-        self._mode_source = mode_source
-        self._dhw_margin_k = dhw_margin_k
-        self._flow_heating = flow_heating
-        self._flow_dhw = flow_dhw
-        self._flow_entity = flow_entity
-        # Volumenstrom aus Warmwasser-Ladungen (v4.2.0), siehe kalibrierung.py
-        self.kalibrierung = LadungsKalibrierung(speicher_l)
-        self.kalibrier_modus = kalibrier_modus
-        self.zaehler: dict[str, EnergieZaehler] = {
-            # Der Zustand der Strommess-Entity gilt, bis er sich aendert
-            ART_ELEKTRISCH: EnergieZaehler(MAX_LUECKE_ELEKTRISCH_S, METHODE_LINKS),
-            # Portalwerte sind Stichproben eines stetigen Verlaufs
-            ART_THERMISCH: EnergieZaehler(MAX_LUECKE_THERMISCH_S, METHODE_TRAPEZ),
-        }
-        self.verdichter = VerdichterZaehler(MAX_LUECKE_VERDICHTER_S)
-        self.folger = ZaehlerstandFolger(self.zaehler[ART_ELEKTRISCH])
-        # Zaehler-Sensoren und der Binaersensor "takten" (v4.1.0)
-        self._entities: list[Any] = []
-        self._zuletzt_geschrieben: dict[str, float] = {}
-        self._ausstehend = False
-
-    def volumenstroeme(self) -> tuple[float, float]:
-        """Wirksame Volumenstroeme (Heizen, Warmwasser) in m³/h."""
-        return wirksame_volumenstroeme(
-            self.kalibrier_modus, self._flow_heating, self._flow_dhw,
-            self.kalibrierung.wert(),
-        )
-
-    @property
-    def elektrisch_quelle(self) -> str | None:
-        """Entity, aus der die elektrischen Zaehler gespeist werden."""
-        return self.energy_entity or self.power_entity
-
-    # -- Entities ------------------------------------------------------
-    def anmelden(self, entity: Any) -> None:
-        self._entities.append(entity)
-
-    def abmelden(self, entity: Any) -> None:
-        if entity in self._entities:
-            self._entities.remove(entity)
-
-    @callback
-    def _schreibe(self, nur_art: str | None = None) -> None:
-        for entity in self._entities:
-            if nur_art is not None and getattr(entity, "art", None) != nur_art:
-                continue
-            if entity.hass is not None:
-                entity.async_write_ha_state()
-
-    # -- Messpunkte ----------------------------------------------------
-    def _portal_aktuell(self) -> bool:
-        """True, solange der letzte Portalabruf erfolgreich war und Daten vorliegen."""
-        return bool(self.coordinator.last_update_success and self.coordinator.data)
-
-    def _betriebsart(self) -> str:
-        return _resolve_betriebsart(
-            self.hass, self._mode_source, self.coordinator.data, self._dhw_margin_k
-        )[0]
-
-    def _kategorie(self) -> str | None:
-        """Teilzaehler der Betriebsart, oder None bei fehlendem/veraltetem Portalabruf."""
-        if not self._portal_aktuell():
-            return None
-        return kategorie_von(self._betriebsart())
-
-    def _standby(self) -> bool:
-        """Verdichter steht (par20 == 0) laut aktuellem Portalabruf."""
-        if not self._portal_aktuell():
-            return False
-        return verdichter_steht(self.coordinator.data.get("par20"))
-
-    def _aktuelle_leistung_w(self) -> float | None:
-        if not self.power_entity:
-            return None
-        state = self.hass.states.get(self.power_entity)
-        if state is None:
-            return None
-        return leistung_in_w(state.state, state.attributes.get("unit_of_measurement"))
-
-    @staticmethod
-    def _jetzt() -> float:
-        return dt_util.utcnow().timestamp()
-
-    def jetzt(self) -> float:
-        """Zeitbasis der Zaehler (Sekunden), auch fuer die Takt-Erkennung."""
-        return self._jetzt()
-
-    @callback
-    def _elektrisch_messen(self) -> None:
-        jetzt = self._jetzt()
-        kategorie = self._kategorie()
-        standby = self._standby()
-        leistung = self._aktuelle_leistung_w()
-        if self.energy_entity:
-            state = self.hass.states.get(self.energy_entity)
-            stand = None
-            if state is not None:
-                stand = energie_in_kwh(
-                    state.state, state.attributes.get("unit_of_measurement")
-                )
-            kwh = self.folger.messpunkt(
-                jetzt, stand, kategorie, standby, leistung_w=leistung
-            )
-        else:
-            kwh = self.zaehler[ART_ELEKTRISCH].messpunkt(
-                jetzt, leistung, kategorie, standby
-            )
-        if kwh > 0:
-            self._ausstehend = True
-        if not self._ausstehend:
-            return
-        zuletzt = self._zuletzt_geschrieben.get(ART_ELEKTRISCH)
-        if zuletzt is not None and 0 <= jetzt - zuletzt < _MIN_SCHREIBABSTAND_ELEKTRISCH_S:
-            return
-        self._zuletzt_geschrieben[ART_ELEKTRISCH] = jetzt
-        self._ausstehend = False
-        self._schreibe(ART_ELEKTRISCH)
-
-    @callback
-    def _bei_leistungsaenderung(self, _event: Event) -> None:
-        self._elektrisch_messen()
-
-    @callback
-    def _bei_takt(self, _now) -> None:
-        self._elektrisch_messen()
-
-    @callback
-    def _bei_abruf(self) -> None:
-        """Nach jedem Portalabruf: thermische Energie und Verdichter."""
-        if not self.coordinator.last_update_success or not self.coordinator.data:
-            return
-        data = self.coordinator.data
-        t = self._jetzt()
-        modus = self._betriebsart()
-        # Kalibrierung zuerst: eine gerade gewertete Ladung gilt schon fuer
-        # diesen Messpunkt
-        if self.kalibrierung.messpunkt(t, modus, data):
-            self._schreibe("kalibrierung")
-        heizen, warmwasser = self.volumenstroeme()
-        live, _ = _live_flow(self.hass, self._flow_entity)
-        leistung = thermische_leistung_w(data, modus, heizen, warmwasser, live)
-        kwh = self.zaehler[ART_THERMISCH].messpunkt(t, leistung, kategorie_von(modus))
-        verdichter = self.verdichter.messpunkt(t, data.get("par20"))
-        if kwh > 0:
-            self._schreibe(ART_THERMISCH)
-        if verdichter:
-            self._schreibe("verdichter")
-        # Takt-Erkennung: nach JEDEM Abruf, weil Starts aus dem Stunden-Fenster
-        # herausfallen, ohne dass sich am Verdichter etwas aendert. Erst nach
-        # dem Zaehler, damit der Binaersensor den neuen Stand zeigt.
-        self._schreibe("takt")
-
-    @callback
-    def async_starte(self):
-        """Startet die Beobachtung; liefert die Abmeldefunktion."""
-        abmelden = [self.coordinator.async_add_listener(self._bei_abruf)]
-        quelle = self.elektrisch_quelle
-        if quelle:
-            abmelden.append(
-                async_track_state_change_event(
-                    self.hass, [quelle], self._bei_leistungsaenderung
-                )
-            )
-            abmelden.append(
-                async_track_time_interval(self.hass, self._bei_takt, _TAKT_ELEKTRISCH)
-            )
-            self._elektrisch_messen()
-
-        @callback
-        def _stopp() -> None:
-            for fn in abmelden:
-                fn()
-
-        return _stopp
-
 
 class _BilanzSensor(RestoreSensor):
     """Gemeinsame Grundlage der Zaehler-Entities."""
@@ -1508,6 +1260,8 @@ class VolumenstromKalibriertSensor(RestoreSensor):
         kal = self._bilanz.kalibrierung
         werte = [l["m3h"] for l in kal.ladungen]
         return {
+            **calibration_stats(werte),
+            "kreis_l": kal.kreis_l,
             "speicher_l": kal.speicher_l,
             "anzahl_ladungen": len(kal.ladungen),
             "min_m3h": min(werte) if werte else None,

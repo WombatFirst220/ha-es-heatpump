@@ -36,6 +36,7 @@ C = _lade("const")
 S = _lade("settings")
 _lade("flow")
 E = _lade("energy")
+M = _lade("performance")
 _layout = _lade("dashboard_layout")
 
 _PFLICHT = {
@@ -62,7 +63,7 @@ def _kind_plattform(s):
 
 def _code_schluessel():
     """translation_keys, die im Code stehen: (plattform, key)."""
-    erwartet = set()
+    erwartet = {('sensor', key) for key in M.METRICS}
     for meta in C.PARAMETER_SENSORS.values():
         erwartet.add(("sensor", meta["slug"]))
     for s in S.SETTINGS.values():

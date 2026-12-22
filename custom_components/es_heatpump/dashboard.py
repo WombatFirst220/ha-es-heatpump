@@ -85,6 +85,18 @@ async def async_install_dashboard(
         )
         return
     config = gestalte(config, design=design, hydraulik=hydraulik)
+    from homeassistant.helpers import entity_registry as er
+    from .performance_view import performance_view
+
+    entries = [item["entry"] for item in hass.data.get(DOMAIN, {}).values()
+               if isinstance(item, dict) and "entry" in item]
+    entries.sort(key=lambda e: e.entry_id)
+    multiple = len(hass.config_entries.async_entries(DOMAIN)) > 1
+    if multiple or (entries and hass.data[DOMAIN][entries[0].entry_id]["api"].source_mode == "local"):
+        # The legacy pages use fixed entity IDs and could mix up devices.
+        config["views"] = []
+    for index, entry in enumerate(entries, 1):
+        config["views"].append(performance_view(entry, er.async_get(hass), index, multiple))
     async_check_origami_theme(hass, design)
 
     # 2. Locate or create the dashboard index entry

@@ -3,7 +3,7 @@
 [![HACS](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz)
 [![HA Version](https://img.shields.io/badge/HA-2024.2%2B-blue.svg)](https://www.home-assistant.io)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-4.1.1-green.svg)](https://github.com/WombatFirst220/ha-es-heatpump/releases)
+[![Version](https://img.shields.io/badge/Version-5.0.0-green.svg)](https://github.com/WombatFirst220/ha-es-heatpump/releases)
 
 > 🇩🇪 [Deutsch](#-deutsch) · 🇬🇧 [English](#-english) · 📋 [Changelog](#-changelog)
 >
@@ -18,7 +18,17 @@
 ---
 
 <a id="deutsch"></a>
+<!-- hide -->
+[![In Home Assistant öffnen](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=WombatFirst220&repository=ha-es-heatpump&category=integration)
+[![HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=WombatFirst220&repository=ha-es-heatpump&category=integration)
+<!-- endhide -->
+
 ## 🇩🇪 Deutsch
+
+**Version 5.0.0** · [Einrichtung, Messwerte, Diagnose und Rückkehr zu 4.x](docs/V5.md) · [Technik und Testprotokoll](docs/V5-TECHNIK.md)
+
+Bestehende Einträge starten weiterhin mit dem Portal. Bei mehreren Geräten im selben Konto bitte **Neu konfigurieren** und die passende Kennung wählen. Neue Einträge können auch ausschließlich lokale Home-Assistant-Sensoren verwenden. Im Hybridbetrieb haben die lokalen Messwerte Vorrang. Die folgenden Portalabschnitte beschreiben den Cloudbetrieb. Die neue Ansicht **Bilanz** ergänzt die Auswertung um Abtauverluste, Nettoarbeitszahl, Heizkurvenvergleich und Kosten.
+
 
 Home Assistant Integration für **Energy Save Wärmepumpen** (Valtop AW12-R32 u.a.) über das [myheatpump.com](https://www.myheatpump.com) Portal.
 
@@ -136,9 +146,7 @@ Am genauesten ist der Wert, den die Umwälzpumpe selbst anzeigt oder den der
 hydraulische Abgleich festgehalten hat. Ohne diese Angabe ist der **Nominalwert**
 die richtige Wahl.
 
-**Gegenprobe:** Ein COP unter 1 ist physikalisch unmöglich — die Maschine gäbe
-weniger Wärme ab, als sie Strom aufnimmt. Tritt das auf, ist der Volumenstrom zu
-niedrig. Seit v2.3.0 schreibt die Integration in diesem Fall einmal pro Neustart
+**Gegenprobe** · Bei einem COP unter 1 zuerst die Zeitstempel von Strom und Temperaturen, Betriebswechsel und den Volumenstrom prüfen. Aus einem Einzelwert lässt sich keine eindeutige Ursache ableiten. Seit v2.3.0 schreibt die Integration in diesem Fall einmal pro Neustart
 eine Warnung ins Log; seit v4.1.0 erscheint zusätzlich unter *Einstellungen →
 System → Reparaturen* der Hinweis **„Unplausibler COP – Volumenstrom prüfen“**,
 sobald fünf aufeinanderfolgende Werte im Betrieb unter 1 liegen (einzelne
@@ -173,8 +181,7 @@ Spreizung aber nicht. Bei konstantem Volumenstrom müsste sie es.
 
 1. **Volumenstrom-Sensor eintragen** (seit v2.3.1, Feld „Volumenstrom-Sensor").
    Ein gemessener Wert hat Vorrang vor beiden Konstanten. Erkannte Einheiten:
-   `m³/h`, `l/min`, `l/h`, `l/s` — andere werden als m³/h gewertet und im
-   Attribut `flow_quelle` als solche benannt.
+   `m³/h`, `l/min`, `l/h`, `l/s` — unbekannte Einheiten führen zum Ersatzwert. Das Attribut `flow_quelle` erklärt den Grund. Ein gemessener Nullwert bleibt null.
 2. **Pumpe auf feste Drehzahl stellen.** Dann gilt die Konstante wieder, und
    der Wärmepumpenkreis bekommt den definierten Durchfluss, für den er ausgelegt
    ist. Welche Stufe die richtige ist, sagt die Auslegung bzw. der hydraulische
@@ -210,8 +217,7 @@ niedrig.
 
 #### 🛁 Volumenstrom aus dem Warmwasserspeicher kalibrieren (seit v4.2.0)
 
-Ohne Durchflussmesser lässt sich der Volumenstrom trotzdem messen – der
-Warmwasserspeicher ist ein Wärmemengenzähler, den jede Anlage schon hat.
+Der Temperaturanstieg im Warmwasserspeicher erlaubt eine Schätzung des Volumenstroms.
 Während einer Ladung landet die Wärme des Erzeugerkreises im Speicher:
 
 ```
@@ -229,7 +235,7 @@ Wärmeleistung Q – genau das, was gesucht ist.
 | **Volumen Warmwasserspeicher** | Liter des **Brauchwasserspeichers** (nicht des Puffers). 0 = aus |
 | **Volumenstrom automatisch kalibrieren** | *Aus* (Standard): nur messen und anzeigen · *Nur Warmwasser*: der gemessene Wert ersetzt den Volumenstrom Brauchwasserkreis · *Warmwasser und Heizen*: ersetzt beide (nur, wenn P0 beim Heizen dieselbe Stufe fährt) |
 
-Mit Speichervolumen erscheint der Sensor **Volumenstrom gemessen**
+Mit Speichervolumen erscheint der Sensor **Volumenstrom aus Warmwasser geschätzt**
 (`sensor.es_hp_volumenstrom_kalibriert`): Median der letzten 10 gültigen
 Ladungen, ab 3 Ladungen. Die Attribute zeigen jede Ladung (Dauer, Anstieg,
 ∫ΔT, Ergebnis), Min/Max und warum die letzte verworfene Ladung nicht zählte.
@@ -602,7 +608,7 @@ Die **Arbeitszahl** ist hier Wärme ÷ Strom über den Zeitraum — aussagekräf
 als der Momentan-COP. Sie hängt an der Strommessung und am eingestellten
 Volumenstrom; ein falscher Volumenstrom verschiebt alle Werte gleichmäßig.
 Seit v4.0.1 zählen nur Stunden mit Strom *und* Wärme, und Tage mit einer
-Arbeitszahl unter 1 (physikalisch unmöglich, meist ein zu niedriger
+Arbeitszahl unter 1 (mögliche Ursache ist ein zu niedriger
 Volumenstrom) bleiben außen vor (hohler Punkt, Hinweis unter dem Diagramm).
 Der Vergleich mit dem Vorzeitraum erscheint nur, wenn dieser mindestens 80 %
 der Datenabdeckung hat.
@@ -863,6 +869,11 @@ Die Konfigurationssicherungen der Integration enthalten nur die Portal-Parameter
 <a id="english"></a>
 ## 🇬🇧 English
 
+**5.0.0** · [Setup and migration](docs/V5.md#english-quick-start) · [Technical notes and tests](docs/V5-TECHNIK.md)
+
+Existing entries keep cloud polling. Reconfigure accounts with multiple devices to bind the correct unit. New entries can use local HA sensors alone. Hybrid mode prefers local readings and uses the portal for fallback and settings. The new balance view adds estimated defrost losses, net performance, matched outdoor-temperature comparisons and costs.
+
+
 Home Assistant integration for **Energy Save heat pumps** (Valtop AW12-R32 and similar) via the [myheatpump.com](https://www.myheatpump.com) portal.
 
 ### ✨ Features
@@ -961,10 +972,7 @@ datasheet, row **"Permissible water flow Min / Nominal"**:
 The most accurate figure is the one your circulation pump displays, or the one
 recorded during hydraulic balancing. Without it, use the **nominal** value.
 
-**Sanity check:** a COP below 1 is physically impossible — the machine would be
-giving off less heat than the electricity it draws. If you see one, the flow
-rate is too low; since v2.3.0 the integration logs a warning once per restart in
-that case. For scale: 2.02 m³/h at 2.8 K spread and 1350 W electrical yields
+**Sanity check** · A COP below one warrants checking timestamps, operating mode, meter units and flow rate. For scale: 2.02 m³/h at 2.8 K spread and 1350 W electrical yields
 COP 4.86, and the datasheet quotes 4.30–4.90 for an AWC12 at water 30/35 °C and
 7 °C ambient.
 
@@ -992,8 +1000,7 @@ With a constant flow it would have to.
 
 1. **Configure a flow sensor** (since v2.3.1, field "Live volumetric-flow
    sensor"). A measured value takes precedence over both constants. Recognised
-   units: `m³/h`, `l/min`, `l/h`, `l/s` — anything else is taken as m³/h and
-   labelled as such in the `flow_quelle` attribute.
+   units: `m³/h`, `l/min`, `l/h`, `l/s` — unknown units trigger fallback. A measured zero is retained.
 2. **Set the pump to a fixed speed.** The constant is then valid again, and the
    heat-pump loop gets the defined flow it was designed for.
 
@@ -1015,7 +1022,7 @@ full load.
 
 #### 🛁 Calibrating the flow rate from the DHW tank (since v4.2.0)
 
-Without a flow meter the flow rate can still be measured: during a DHW charge
+Without a flow meter the flow rate can be estimated: during a DHW charge
 the heat of the heat-pump loop ends up in the tank, so
 
 ```
@@ -1026,7 +1033,7 @@ with `Tw` = tank probe T5 (`par7`). In the options (*Measurement and
 calculation*) enter the **DHW tank volume** (litres of the domestic hot water
 tank, not the buffer; 0 = off) and choose whether the result should replace the
 constants (**Off** = measure only, **DHW only**, **DHW and heating**). The
-sensor **Measured flow rate** (`sensor.es_hp_volumenstrom_kalibriert`) shows the
+sensor **Estimated flow from DHW cycles** (`sensor.es_hp_volumenstrom_kalibriert`) shows the
 median of the last 10 valid charges once 3 exist; its attributes list every
 charge and the reason the last rejected one did not count. Charges are rejected
 on portal gaps > 2 min, defrost, tapping during the rise, < 10 min or < 5 K.
@@ -1255,6 +1262,18 @@ verschwinden ohne Neustart.
 
 Wem die Historie dieser drei Werte egal ist, der kann im Dialog auch einfach
 löschen. Beim Hochdruck hingen hier 187 Tage daran.
+
+### 5.0.0 — 22.12.2026
+
+Die Zwischenstufen sind Arbeitspakete im gemeinsamen 5.0-Stand. [Änderungen und Prüfschritte](docs/V5-TECHNIK.md)
+
+- **4.2.2** · Vor dem Schreiben frisch lesen, Sicherung verifizieren und Änderung im Portal zurücklesen. Datenlücken am Ende der Warmwasserladung verwerfen. Einheiten und fehlende Messwerte korrigiert.
+- **4.3** · Zeit seit Messwertänderung, Quellenwechsel und Ersatzwerte sichtbar machen.
+- **4.4** · Abtauverluste, Nettobilanz, optionaler Brutto-Wärmezähler und stabilere Kalibrierung.
+- **4.5** · Betriebsdiagnose und Reparaturmeldungen.
+- **4.6** · Vergleich nach Außentemperatur, Raumtemperatur und Heizleistung.
+- **4.7** · Energiekosten, Ladefenster, optionaler [Blueprint](blueprints/automation/es_heatpump/ladefenster.yaml) und befristete Sollwerterhöhung.
+- **5.0** · Gerätebindung, mehrere Wärmepumpen pro Konto und lokale Messung über HA-Sensoren. Direkte Modbus-Register sind nicht hinterlegt.
 
 ### 4.2.1 — 2026-11-23
 

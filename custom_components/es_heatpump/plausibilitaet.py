@@ -34,7 +34,7 @@ Das Modul ist frei von Home-Assistant-Importen und laesst sich ohne HA testen.
 """
 from __future__ import annotations
 
-from .const import DOMAIN, NOMINAL_FLOW_RATES_M3H
+from .const import NOMINAL_FLOW_RATES_M3H
 
 # Anzahl aufeinanderfolgender Werte < 1 (im Betrieb), ab der gemeldet wird.
 COP_UNPLAUSIBEL_FOLGE = 5

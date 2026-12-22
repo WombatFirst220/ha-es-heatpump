@@ -169,7 +169,7 @@ def ws_analysis_config(
     optionen: dict[str, Any] = {}
     if buendel is not None:
         entry = buendel["entry"]
-        benutzer = entry.data.get(CONF_USERNAME)
+        benutzer = entry.data.get("entity_namespace") or entry.data.get(CONF_USERNAME)
         # Optionen vor Ersteinrichtung, wie in sensor.py
         optionen = {**entry.data, **entry.options}
 

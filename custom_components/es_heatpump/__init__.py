@@ -96,13 +96,24 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # sie beim Entladen automatisch wieder.
     coordinator = ESHeatpumpCoordinator(
         hass=hass,
+        config_entry=entry,
+        source_mode=_option("source_mode", "cloud"),
         username=entry.data[CONF_USERNAME],
         password=entry.data[CONF_PASSWORD],
         base_url=_option(CONF_BASE_URL, DEFAULT_BASE_URL) or DEFAULT_BASE_URL,
         scan_interval=int(_option(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)),
     )
 
+    coordinator.inputs = {**entry.data, **entry.options}
+    coordinator.device_key = entry.data.get("device_key")
+    local = coordinator.source_mode == "local"
+    if coordinator.source_mode == "hybrid" and not coordinator.device_key:
+        await coordinator.async_validate_credentials()
     await coordinator.async_config_entry_first_refresh()
+    if not local and not entry.data.get("device_key"):
+        hass.config_entries.async_update_entry(
+            entry, data={**entry.data, "device_key": coordinator.device_key}
+        )
 
     # ── Konfigurationszugriff und Sicherungen (v3.0.0) ───────────────────
     # Eigener, langsamer Takt: Einstellungen aendern sich im Monatsrhythmus,
@@ -118,6 +129,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     settings_coordinator = ESHeatpumpSettingsCoordinator(
         hass=hass,
         api=coordinator,
+        config_entry=entry,
         ablage=ablage,
         scan_interval=int(_option(CONF_SETTINGS_INTERVAL, DEFAULT_SETTINGS_INTERVAL)),
         backup_interval_h=int(_option(CONF_BACKUP_INTERVAL, DEFAULT_BACKUP_INTERVAL)),
@@ -128,7 +140,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Integration wegen der Temperaturen einsetzt, soll sie behalten, auch wenn
     # das Portal die Konfigurationsseite gerade nicht herausrueckt.
     try:
-        await settings_coordinator.async_config_entry_first_refresh()
+        if not local:
+            await settings_coordinator.async_config_entry_first_refresh()
     except Exception as err:  # noqa: BLE001
         _LOGGER.warning(
             "ES Heatpump: Konfiguration nicht lesbar (%s). Messwerte laufen "
@@ -136,11 +149,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             "erfolgreichen Abruf bereit.", err,
         )
 
-    settings_coordinator.schreiben_erlaubt = bool(
+    settings_coordinator.schreiben_erlaubt = not local and bool(
         _option(CONF_ENABLE_WRITES, DEFAULT_ENABLE_WRITES)
     )
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {
+        "platforms": ["sensor", "binary_sensor"] if local else PLATFORMS,
         "api": coordinator,
         "settings": settings_coordinator,
         "ablage": ablage,
@@ -148,6 +162,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         "version": version,
     }
 
+    from datetime import timedelta
+    from homeassistant.helpers.event import async_track_time_interval
+    from homeassistant.helpers.storage import Store
+    settings_coordinator.timer_store = Store(hass, 1, f"{DOMAIN}.timer.{entry.entry_id}", private=True)
+    settings_coordinator.timer = await settings_coordinator.timer_store.async_load() or None
+    if settings_coordinator.schreiben_erlaubt:
+        entry.async_on_unload(async_track_time_interval(
+            hass, settings_coordinator.async_expire, timedelta(seconds=30)
+        ))
     await async_registriere_dienste(hass)
     # Aenderungsverlauf fuer die Auswertungsseite (einmal je HA-Lauf)
     async_registriere_websocket(hass)
@@ -155,14 +178,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Forward to sensor platform first.  All entities (raw `parXX` from the
     # config registry + the three freshly-created calculated sensors) are
     # registered here before we rename them in one pass.
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    await hass.config_entries.async_forward_entry_setups(entry, hass.data[DOMAIN][entry.entry_id]["platforms"])
 
     # ── Entity-registry migration ────────────────────────────────────────
     # Renames legacy ``sensor.es_warmepumpe_*`` IDs to ``sensor.es_hp_<slug>``
     # (raw parameters AND calculated sensors), and removes orphaned entities
     # for parameters we no longer expose.  Safe to run on every startup —
     # the rename is a no-op once IDs are already correct.
-    await _async_migrate_entities(hass, entry)
+    if not entry.data.get("entity_namespace") and not entry.data.get("local_only"):
+        await _async_migrate_entities(hass, entry)
 
     # ── Auto-install Lovelace dashboard ──────────────────────────────────
     design = _option(CONF_DASHBOARD_DESIGN, DEFAULT_DASHBOARD_DESIGN)
@@ -204,14 +228,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry (the dashboard stays, see async_remove_entry)."""
-    unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    unload_ok = await hass.config_entries.async_unload_platforms(entry, hass.data[DOMAIN][entry.entry_id]["platforms"])
 
     # Reparaturhinweis "COP unplausibel" (v4.1.0) gehoert zum laufenden
     # Eintrag; nach dem Neuladen meldet ihn der COP-Sensor bei Bedarf neu.
     ir.async_delete_issue(hass, DOMAIN, cop_issue_id(entry.entry_id))
 
     if unload_ok:
-        hass.data[DOMAIN].pop(entry.entry_id)
+        ir.async_delete_issue(hass, DOMAIN, "monitor_"+entry.entry_id)
+        bundle = hass.data[DOMAIN].pop(entry.entry_id)
+        monitor = getattr(bundle.get("bilanz"), "monitor", None)
+        if monitor:
+            await monitor.flush()
         if not hass.data.get(DOMAIN):
             async_entferne_dienste(hass)
             async_unregister_card(hass)
@@ -234,6 +262,12 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     ]
     if not andere:
         await async_remove_dashboard(hass)
+    elif hass.data.get(DOMAIN):
+        remaining = next(iter(hass.data[DOMAIN].values()))["entry"]
+        await async_install_dashboard(
+            hass, design=remaining.options.get(CONF_DASHBOARD_DESIGN, DEFAULT_DASHBOARD_DESIGN),
+            hydraulik=remaining.options.get(CONF_HYDRAULIC_CARD, DEFAULT_HYDRAULIC_CARD)
+        )
 
 
 async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -262,7 +296,7 @@ async def _async_migrate_entities(hass: HomeAssistant, entry: ConfigEntry) -> No
 
     # --- Step 1: rename ---------------------------------------------------
     for par_id, meta in PARAMETER_SENSORS.items():
-        username = entry.data[CONF_USERNAME]
+        username = entry.data.get("entity_namespace") or entry.data.get(CONF_USERNAME)
         unique_id = f"{DOMAIN}_{username}_{par_id}"
         current_id = ent_reg.async_get_entity_id("sensor", DOMAIN, unique_id)
         if current_id is None:
@@ -285,7 +319,7 @@ async def _async_migrate_entities(hass: HomeAssistant, entry: ConfigEntry) -> No
         ent_reg.async_update_entity(current_id, new_entity_id=target_id)
 
     # Also handle the three calculated sensors so their entity_ids are stable
-    username = entry.data[CONF_USERNAME]
+    username = entry.data.get("entity_namespace") or entry.data.get(CONF_USERNAME)
     for calc_key, target_slug in (
         (CALC_SPREIZUNG, "es_hp_spreizung"),
         (CALC_THERM_LEISTUNG, "es_hp_thermische_leistung"),

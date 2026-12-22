@@ -28,7 +28,7 @@ async def async_setup_entry(
     koord = daten.get("settings")
     if koord is None:
         return
-    username = entry.data[CONF_USERNAME]
+    username = entry.data.get("entity_namespace") or entry.data.get(CONF_USERNAME)
     schreiben = bool(
         entry.options.get(
             CONF_ENABLE_WRITES, entry.data.get(CONF_ENABLE_WRITES, DEFAULT_ENABLE_WRITES)

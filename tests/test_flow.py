@@ -57,9 +57,10 @@ def test_unbrauchbare_zustaende():
         assert grund
 
 
-def test_unbekannte_einheit_wird_als_m3h_gewertet_und_benannt():
+def test_unbekannte_einheit_wird_abgelehnt():
     wert, grund = flow_from_entity(Zustand("1.8", "gpm"))
-    assert wert == 1.8
+    assert wert is None
+    assert active_flow_rate('Heizen', 2, 1, 0) == 0
     assert "unbekannt" in grund.lower()
 
 

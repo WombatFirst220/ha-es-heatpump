@@ -13,14 +13,17 @@ hat, und nur dann eine neue Sicherung angelegt. Damit dokumentiert die
 Sicherungsliste **Aenderungen**, nicht den Kalender - auch eine, die jemand an
 der Bedieneinheit im Heizungskeller vorgenommen hat.
 """
+
 from __future__ import annotations
 
+import asyncio
+import inspect
+import time
 import logging
 from datetime import timedelta
-from typing import Any
 
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
@@ -50,28 +53,37 @@ class ESHeatpumpSettingsCoordinator(DataUpdateCoordinator[dict[str, float]]):
         backup_interval_h: int,
         version: str,
         entry_id: str = "",
+        config_entry=None,
     ) -> None:
         super().__init__(
             hass,
             _LOGGER,
+            **(
+                {"config_entry": config_entry}
+                if "config_entry"
+                in inspect.signature(DataUpdateCoordinator.__init__).parameters
+                else {}
+            ),
             name=f"{DOMAIN}_settings",
             update_interval=timedelta(seconds=scan_interval),
         )
         self.api = api
+        self._lock = asyncio.Lock()
+        self.timer = None
         self.ablage = ablage
         self._backup_interval = timedelta(hours=max(1, backup_interval_h))
         self._version = version
-        # Nur zur Anzeige im Diagnosesensor - die Durchsetzung sitzt in den
-        # Entities und den Diensten, nicht hier.
+        # Die Sperre gilt auch direkt vor dem Schreiben.
         self.schreiben_erlaubt = False
         self._entry_id = entry_id
-        # Letzter vom Portal GELESENER gueltiger Stand - Bezug fuer das
-        # Ereignis "einstellung_geaendert". Bewusst nicht self.data: Das wird
-        # beim Schreiben aus Home Assistant optimistisch vorweggenommen, und
-        # dann fiele die Aenderung beim naechsten Abruf nicht mehr auf.
+        # Letzter vom Portal gelesener Stand für Änderungsereignisse.
         self._letzter_stand: dict[str, float] | None = None
 
     async def _async_update_data(self) -> dict[str, float]:
+        async with self._lock:
+            return await self._poll()
+
+    async def _poll(self) -> dict[str, float]:
         try:
             werte = await self.api.async_lies_konfiguration()
         except (UpdateFailed, ConfigEntryAuthFailed):
@@ -92,7 +104,8 @@ class ESHeatpumpSettingsCoordinator(DataUpdateCoordinator[dict[str, float]]):
         if fehler:
             _LOGGER.warning(
                 "ES Heatpump: Portal lieferte einen unplausiblen Konfigurationsstand "
-                "(%s) - verworfen, es gilt weiter der vorherige Stand", fehler,
+                "(%s) - verworfen, es gilt weiter der vorherige Stand",
+                fehler,
             )
             raise UpdateFailed(f"Unplausibler Konfigurationsstand vom Portal: {fehler}")
 
@@ -117,6 +130,10 @@ class ESHeatpumpSettingsCoordinator(DataUpdateCoordinator[dict[str, float]]):
         aenderungen = aenderungen_fuer_ereignis(vorher, werte)
         if not aenderungen:
             return
+        bundle = getattr(self.hass, "data", {}).get(DOMAIN, {}).get(self._entry_id, {})
+        monitor = getattr(bundle.get("bilanz"), "monitor", None)
+        if monitor:
+            monitor.model.db["change_day"] = dt_util.now().date().isoformat()
         self.hass.bus.async_fire(
             EVENT_EINSTELLUNG_GEAENDERT,
             {
@@ -146,7 +163,8 @@ class ESHeatpumpSettingsCoordinator(DataUpdateCoordinator[dict[str, float]]):
 
         if neueste is None:
             await self.ablage.async_erstelle(
-                werte, stammdaten,
+                werte,
+                stammdaten,
                 grund="Erster gesicherter Stand nach Einrichtung der Integration.",
                 version=self._version,
             )
@@ -168,7 +186,8 @@ class ESHeatpumpSettingsCoordinator(DataUpdateCoordinator[dict[str, float]]):
                     f"{len(abweichungen)} Werte ohne Katalogeintrag geaendert"
                 )
             sicherung = await self.ablage.async_erstelle(
-                werte, stammdaten,
+                werte,
+                stammdaten,
                 anlass=ANLASS_AUTOMATISCH,
                 label="Änderung erkannt",
                 grund=beschreibung,
@@ -177,7 +196,8 @@ class ESHeatpumpSettingsCoordinator(DataUpdateCoordinator[dict[str, float]]):
             if sicherung:
                 _LOGGER.info(
                     "ES Heatpump: Konfigurationsänderung gesichert (%s): %s",
-                    sicherung.id, beschreibung,
+                    sicherung.id,
+                    beschreibung,
                 )
             return
 
@@ -188,7 +208,8 @@ class ESHeatpumpSettingsCoordinator(DataUpdateCoordinator[dict[str, float]]):
             letzte = None
         if letzte is None or (dt_util.now() - letzte) >= self._backup_interval:
             await self.ablage.async_erstelle(
-                werte, stammdaten,
+                werte,
+                stammdaten,
                 anlass=ANLASS_AUTOMATISCH,
                 label="Turnusmäßig",
                 grund="Unverändert seit der letzten Sicherung.",
@@ -200,32 +221,141 @@ class ESHeatpumpSettingsCoordinator(DataUpdateCoordinator[dict[str, float]]):
     # Schreiben
     # ------------------------------------------------------------------
 
-    async def async_setze(self, par: str, wert: int, *, sichern: bool = True) -> None:
-        """Setzt einen Wert - mit Sicherung davor und Abgleich danach.
+    async def _frisch(self) -> dict[str, float]:
+        if self.api.source_mode == "local":
+            raise HomeAssistantError("Lokale Messung hat keine Portal-Konfiguration.")
+        try:
+            stand = await self.api.async_lies_konfiguration()
+        except (UpdateFailed, ConfigEntryAuthFailed) as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="konfiguration_unbekannt"
+            ) from err
+        bezug = self.ablage.neueste_gueltige
+        alt = self.data or (bezug.pars if bezug else {})
+        if (
+            not stand.get("par2")
+            or pruefe_stand(stand, alt)
+            or not stand.keys() >= alt.keys()
+        ):
+            raise HomeAssistantError("Unvollständiger oder unplausibler Stand.")
+        return stand
 
-        Die Sicherung **vor** dem Schreiben ist der eigentliche Zweck der
-        ganzen Uebung: Sie entsteht genau dann, wenn jemand etwas veraendert,
-        und genau dieser Stand ist der, den man spaeter zurueckhaben will.
-        """
-        if sichern and self.data:
-            await self.ablage.async_erstelle(
-                dict(self.data),
+    async def async_sichern(self, **kwargs):
+        async with self._lock:
+            stand = await self._frisch()
+            return await self.ablage.async_erstelle(
+                stand, self.api.stammdaten.als_dict(), version=self._version, **kwargs
+            )
+
+    async def _schreibe(self, par: str, wert: int) -> None:
+        if not self.schreiben_erlaubt or not self.api._setdata_id:
+            raise HomeAssistantError("Schreibfreigabe oder Satzkennung fehlt.")
+        await self.api.async_schreibe_konfiguration(par, wert)
+        for pause in (0, 1, 3):
+            if pause:
+                await asyncio.sleep(pause)
+            stand = await self._frisch()
+            if stand.get(par) == wert:
+                self._melde_aenderungen(stand)
+                self.async_set_updated_data(stand)
+                return
+        raise HomeAssistantError(f"{par} vom Portal nicht bestätigt, Stand prüfen.")
+
+    async def async_setze(self, par: str, wert: int) -> None:
+        async with self._lock:
+            await self._set_locked(par, wert)
+
+    async def _set_locked(self, par, wert, stand=None):
+        if not self.schreiben_erlaubt:
+            raise HomeAssistantError("Schreibzugriff gesperrt.")
+        stand = stand or await self._frisch()
+        if par not in stand:
+            raise HomeAssistantError(f"{par} fehlt in der Anlage.")
+        if stand[par] == wert:
+            self.async_set_updated_data(stand)
+            return
+        vorher = await self.ablage.async_erstelle(
+            stand,
+            self.api.stammdaten.als_dict(),
+            anlass=ANLASS_VOR_SCHREIBEN,
+            label=f"vor Änderung von {par}",
+            grund=f"Vor Änderung von {par} auf {wert}.",
+            version=self._version,
+        )
+        if vorher is None:
+            raise HomeAssistantError("Sicherung fehlgeschlagen.")
+        try:
+            await self._schreibe(par, wert)
+        except Exception:
+            self.hass.async_create_task(self.async_request_refresh())
+            raise
+
+    async def async_restore(self, kennung: str, probelauf: bool):
+        async with self._lock:
+            stand = await self._frisch()
+            ziel = self.ablage.hole(kennung)
+            if not stand.keys() >= ziel.pars.keys():
+                raise HomeAssistantError(
+                    "Parameter des Zielstands fehlen in der Anlage."
+                )
+            return await self.ablage.async_wiederherstellen(
+                kennung,
+                stand,
+                self._schreibe,
                 self.api.stammdaten.als_dict(),
-                anlass=ANLASS_VOR_SCHREIBEN,
-                label=f"vor Änderung von {par}",
-                grund=f"Automatisch angelegt, bevor {par} auf {wert} gesetzt wurde.",
+                probelauf=probelauf,
                 version=self._version,
             )
 
-        await self.api.async_schreibe_konfiguration(par, wert)
+    async def async_temporary(self, target: int, minutes: int):
+        """One persistent, conditional DHW override per device."""
+        from .settings import SETTINGS
 
-        # Optimistisch uebernehmen, damit die Oberflaeche sofort reagiert;
-        # der naechste Abruf bestaetigt oder korrigiert.
-        if self.data is not None:
-            neu = dict(self.data)
-            neu[par] = float(wert)
-            self.async_set_updated_data(neu)
+        async with self._lock:
+            if not self.schreiben_erlaubt or self.timer:
+                raise HomeAssistantError(
+                    "Schreibsperre oder laufender Warmwasser-Timer."
+                )
+            stand = await self._frisch()
+            old = stand.get("par55")
+            if old is None or old != SETTINGS["par55"].validate(old) or old >= target:
+                raise HomeAssistantError(
+                    "Ausgangswert fehlt, ist ungültig oder mindestens so hoch wie das Ziel."
+                )
+            timer = {
+                "old": int(old),
+                "target": target,
+                "until": time.time() + minutes * 60,
+                "device": self.api.device_key,
+            }
+            await self.timer_store.async_save(timer)
+            if await self.timer_store.async_load() != timer:
+                raise HomeAssistantError("Warmwasser-Timer nicht gespeichert.")
+            self.timer = timer
+            await self._set_locked("par55", target, stand)
+            return timer["until"]
 
-    async def async_setze_ohne_sicherung(self, par: str, wert: int) -> None:
-        """Fuer die Wiederherstellung: dort wird EINMAL vorher gesichert."""
-        await self.api.async_schreibe_konfiguration(par, wert)
+    async def async_expire(self, _now=None):
+        if (
+            not self.timer
+            or not self.schreiben_erlaubt
+            or time.time() < self.timer["until"]
+        ):
+            return
+        async with self._lock:
+            timer = self.timer
+            if (
+                not timer
+                or timer["device"] != self.api.device_key
+                or time.time() < timer["until"]
+            ):
+                return
+            stand = await self._frisch()
+            if "par55" not in stand:
+                raise HomeAssistantError(
+                    "Warmwasser-Sollwert fehlt, Rückstellung ausstehend."
+                )
+            if stand["par55"] == timer["target"]:
+                await self._set_locked("par55", timer["old"], stand)
+            await self.timer_store.async_save({})
+            self.timer = None

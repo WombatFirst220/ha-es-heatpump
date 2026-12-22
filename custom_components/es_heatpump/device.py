@@ -44,19 +44,17 @@ def baue_device_info(
         s.seriennummer_aussengeraet or s.seriennummer or s.mac or None
     )
 
-    info = DeviceInfo(
-        identifiers={(DOMAIN, username)},
-        name=DEVICE_NAME,
-        manufacturer=DEVICE_MANUFACTURER,
-        model=s.modell or DEVICE_MODEL,
-        configuration_url=base_url,
-    )
+    optional = {}
     if seriennummer:
-        info["serial_number"] = seriennummer
+        optional["serial_number"] = seriennummer
     if firmware:
-        info["sw_version"] = firmware
+        optional["sw_version"] = firmware
     if s.mac:
-        # Als Hardware-Stand ausgewiesen, nicht als Netzwerkverbindung: Das
-        # Geraet haengt nicht im eigenen LAN, die MAC kommt aus der Cloud.
-        info["hw_version"] = f"MAC {s.mac}"
-    return info
+        optional["hw_version"] = f"MAC {s.mac}"
+    if base_url:
+        optional["configuration_url"] = base_url
+    return DeviceInfo(
+        identifiers={(DOMAIN, username)}, name=DEVICE_NAME,
+        manufacturer=DEVICE_MANUFACTURER, model=s.modell or DEVICE_MODEL,
+        **optional,
+    )

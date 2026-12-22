@@ -1,0 +1,74 @@
+blueprint:
+  name: ES Heatpump · Warmwasser bei PV-Überschuss oder günstigem Strom
+  description: >
+    Nur für v5 mit Schreibfreigabe. Alle Eingänge müssen zur selben Anlage gehören.
+    Nach fünf stabilen Minuten wird der freigegebene Sollwert einmal angefordert.
+    Der Regler entscheidet über den tatsächlichen Start.
+  domain: automation
+  input:
+    window:
+      name: Warmwasser-Ladefenster
+      selector:
+        entity:
+          filter:
+            - integration: es_heatpump
+              domain: sensor
+    status:
+      name: Anlagenstatus
+      selector:
+        entity:
+          filter:
+            - integration: es_heatpump
+              domain: sensor
+    target:
+      name: Für diese Anlage freigegebene Solltemperatur
+      selector:
+        number:
+          min: 25
+          max: 75
+          unit_of_measurement: °C
+          mode: box
+    minutes:
+      name: Dauer in Minuten
+      default: 60
+      selector:
+        number:
+          min: 1
+          max: 240
+          mode: box
+    forecast_min:
+      name: Mindestwert der Temperaturprognose in °C (−60 deaktiviert die Prüfung)
+      default: -60
+      selector:
+        number:
+          min: -60
+          max: 40
+          mode: box
+mode: single
+variables:
+  window: !input window
+  status: !input status
+  minimum: !input forecast_min
+trigger:
+  - platform: state
+    entity_id: !input window
+    to:
+      - solar
+      - cheap
+    for: "00:05:00"
+condition:
+  - condition: state
+    entity_id: !input status
+    state: ok
+  - condition: template
+    value_template: >-
+      {{ config_entry_id(window) is not none and
+         config_entry_id(window) == config_entry_id(status) and
+         state_attr(window,'timer_bis_unix') is none and
+         (minimum == -60 or (state_attr(window,'prognose_c') | float(-100)) >= minimum) }}
+action:
+  - service: es_heatpump.warmwasser_temporaer
+    data:
+      eintrag: "{{ config_entry_id(window) }}"
+      temperatur: !input target
+      minuten: !input minutes

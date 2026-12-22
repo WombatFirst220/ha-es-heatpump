@@ -18,7 +18,6 @@ Wiederherstellen ist bewusst unbequem gemacht:
 """
 from __future__ import annotations
 
-import json
 import logging
 from pathlib import Path
 from typing import Any
@@ -142,18 +141,9 @@ async def async_registriere_dienste(hass: HomeAssistant) -> None:
     async def sicherung_erstellen(call: ServiceCall) -> ServiceResponse:
         daten = _hole_daten(hass, call)
         koord = daten["settings"]
-        if not koord.data:
-            raise HomeAssistantError(
-                "Der Konfigurationsstand ist gerade nicht bekannt. "
-                "Nach dem nächsten erfolgreichen Abruf erneut versuchen."
-            )
-        sicherung = await koord.ablage.async_erstelle(
-            dict(koord.data),
-            koord.api.stammdaten.als_dict(),
-            anlass=ANLASS_MANUELL,
-            label=call.data.get(ATTR_LABEL, ""),
+        sicherung = await koord.async_sichern(
+            anlass=ANLASS_MANUELL, label=call.data.get(ATTR_LABEL, ""),
             grund=call.data.get(ATTR_REASON, ""),
-            version=daten.get("version", ""),
         )
         return {"sicherung": sicherung.kurzfassung() if sicherung else None}
 
@@ -215,20 +205,8 @@ async def async_registriere_dienste(hass: HomeAssistant) -> None:
                 "Einschalten in den Einstellungen der Integration unter "
                 "„Schreibzugriff auf die Anlage erlauben“."
             )
-        if not koord.data:
-            raise HomeAssistantError(
-                "Der jetzige Konfigurationsstand ist nicht bekannt. Ohne ihn "
-                "lässt sich weder ein Plan bauen noch vorher sichern."
-            )
         try:
-            bericht = await koord.ablage.async_wiederherstellen(
-                call.data[ATTR_ID],
-                dict(koord.data),
-                koord.async_setze_ohne_sicherung,
-                koord.api.stammdaten.als_dict(),
-                probelauf=probelauf,
-                version=daten.get("version", ""),
-            )
+            bericht = await koord.async_restore(call.data[ATTR_ID], probelauf)
         except (LookupError, ValueError) as err:
             # ValueError: Ziel ist ein gespeicherter Portal-Aussetzer (v4.0.1)
             raise HomeAssistantError(str(err)) from err
@@ -296,7 +274,17 @@ async def async_registriere_dienste(hass: HomeAssistant) -> None:
         await koord.async_setze(par, wert)
         return {"parameter": par, "name": eintrag.name, "wert": wert}
 
+    async def temporaer(call):
+        koord = _hole_daten(hass,call)["settings"]
+        until = await koord.async_temporary(call.data["temperatur"],call.data["minuten"])
+        return {"bis_unix": until}
+
     dienste = (
+        ("warmwasser_temporaer", temporaer, vol.Schema({
+            vol.Optional(ATTR_ENTRY):cv.string,
+            vol.Required("temperatur"):vol.All(int,vol.Range(min=25,max=75)),
+            vol.Required("minuten"):vol.All(int,vol.Range(min=1,max=240)),
+        }), SupportsResponse.OPTIONAL),
         (SERVICE_BACKUP_CREATE, sicherung_erstellen, SCHEMA_CREATE, SupportsResponse.OPTIONAL),
         (SERVICE_BACKUP_LIST, sicherungen_auflisten, SCHEMA_LIST, SupportsResponse.ONLY),
         (SERVICE_BACKUP_SHOW, sicherung_anzeigen, SCHEMA_ID, SupportsResponse.ONLY),
@@ -315,6 +303,7 @@ async def async_registriere_dienste(hass: HomeAssistant) -> None:
 
 def async_entferne_dienste(hass: HomeAssistant) -> None:
     for name in (
+        "warmwasser_temporaer",
         SERVICE_BACKUP_CREATE, SERVICE_BACKUP_LIST, SERVICE_BACKUP_SHOW,
         SERVICE_BACKUP_DIFF, SERVICE_BACKUP_RESTORE, SERVICE_BACKUP_DELETE,
         SERVICE_BACKUP_EXPORT, SERVICE_SET_PARAMETER,

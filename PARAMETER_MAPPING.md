@@ -1,6 +1,6 @@
 # ES Heatpump – Verifiziertes Parameter-Mapping
 
-**Stand:** 2026-05-18
+**Messreihe vom 18.05.2026, Zuordnungen für 5.0 korrigiert.** Die Tabelle beschreibt Portalwerte aus `realdata`. Der separate Bereich `setdata` enthält Einstellungen. Für die [lokale Messung](docs/V5.md) gelten diese Nummern ausschließlich als interne Feldnamen. Modbus-Adressen sind separat beim Hersteller abzufragen.
 **Methode:** Pearson-Korrelation der Plugin-`parXX`-Sensoren gegen die verifizierten Multiscrape-Sensoren (`sensor.es_wp_*`) im Heizzyklus 2026-05-17 18:00–18:30.
 **Datenpunkte:** ~30 pro Sensor (10-Sek-Auflösung während Kompressor-Hochlauf).
 
@@ -10,13 +10,13 @@
 |---|---|---|---|---|
 | **par4** | Vorlauftemperatur Tuo | +0.958 | 1.00 | `es_wp_vorlauf_tuo` |
 | **par5** | Rücklauftemperatur Tui | +0.951 | 0.81 | `es_wp_ruecklauf_tui` |
-| **par6** | Heizen Solltemperatur | — | 0.00 | Snapshot identisch |
+| **par6** | Gemessene Rohrtemperatur Tup | — | — | Anlagenschaubild, historischer Slug heizen_soll |
 | **par7** | Warmwasser Ist (Tw) | — | 0.00 | Snapshot identisch |
 | **par8** | Heizwasser-Temperatur (vor Mischer) | +0.981 | 0.38 | `es_wp_heizen` |
 | **par9** | Mischventil 1 Temperatur | — | — | nur dieser Sensor liefert Wert |
 | **par10** | Mischventil 2 Temperatur (–99 = n/a) | — | — | konstant –99, nicht angeschlossen |
 | **par11** | Raumtemperatur (TR) | — | — | nur dieser Sensor liefert Wert |
-| **par15** | Betriebsmodus (1=Heizen, 0=Aus) | — | — | binäres Signal |
+| **par15** | Periodisches Diagnosesignal | — | — | Betriebsart aus par1 |
 | **par20** | **Kompressor Frequenz Hz** | +0.983 | 3.53 | `es_wp_frequenz_hz` |
 | **par24** | Außentemperatur (Ta) | +1.000 | 0.02 | `es_wp_aussentemp_ta` |
 | **par25** | **Heißgastemperatur (Td)** ⚡ NEU | +0.998 | 0.35 | `es_wp_heissgas_td` |
@@ -77,7 +77,7 @@ Volumenstrom (m³/h) wird zunächst als statischer Parameter im Config-Flow gese
 
 ## Slug-Mapping für Entity-IDs (Präfix `es_hp_`)
 
-Diese Slugs werden via `_attr_suggested_object_id` an HA übergeben, damit die finalen Entity-IDs konsistent benannt sind:
+Die Integration schlägt diese Entity-IDs vor. Vorhandene Registereinträge behalten ihre ID. Zusätzliche Geräte können nummerierte IDs erhalten.
 
 | par | Slug → entity_id |
 |---|---|
@@ -89,7 +89,8 @@ Diese Slugs werden via `_attr_suggested_object_id` an HA übergeben, damit die f
 | par9 | `sensor.es_hp_mischventil_1` |
 | par10 | `sensor.es_hp_mischventil_2` |
 | par11 | `sensor.es_hp_raumtemperatur` |
-| par15 | `sensor.es_hp_betriebsart` |
+| par1 und Abtauprüfung | `sensor.es_hp_betriebsart` |
+| par15 | `sensor.es_hp_diag_par15_heartbeat` |
 | par20 | `sensor.es_hp_frequenz_hz` |
 | par24 | `sensor.es_hp_aussentemp_ta` |
 | par25 | `sensor.es_hp_heissgas_td` |

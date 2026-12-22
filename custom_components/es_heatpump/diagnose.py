@@ -32,6 +32,8 @@ GESCHWAERZT = "**REDACTED**"
 # Exakte Schluessel (klein geschrieben verglichen)
 SCHWAERZEN: frozenset[str] = frozenset({
     "password",
+    "device_key",
+    "entity_namespace",
     "username",
     "mac",
     "artikelnummer",

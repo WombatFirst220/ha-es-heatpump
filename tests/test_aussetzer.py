@@ -71,6 +71,7 @@ def _stubs():
         "homeassistant.util.dt": types.ModuleType("homeassistant.util.dt"),
     }
     mods["homeassistant.core"].HomeAssistant = object
+    mods["homeassistant.exceptions"].HomeAssistantError = RuntimeError
     mods["homeassistant.exceptions"].ConfigEntryAuthFailed = type("ConfigEntryAuthFailed", (Exception,), {})
     mods["homeassistant.helpers.storage"].Store = _Store
     mods["homeassistant.helpers.update_coordinator"].DataUpdateCoordinator = _DataUpdateCoordinator

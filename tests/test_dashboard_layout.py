@@ -265,7 +265,7 @@ def test_stromzaehler_option_in_formularen():
     assert "CONF_ENERGY_ENTITY, CONF_MODE_SOURCE" in quelle      # _ENTITY_KEYS
     for pfad in [_ROOT / "strings.json", *sorted((_ROOT / "translations").glob("*.json"))]:
         d = json.loads(pfad.read_text(encoding="utf-8"))
-        assert d["config"]["step"]["user"]["data"]["energy_entity"], pfad.name
+        assert d["config"]["step"]["cloud"]["data"]["energy_entity"], pfad.name
         sek = d["options"]["step"]["init"]["sections"]["messung"]
         assert sek["data"]["energy_entity"] and sek["data_description"]["energy_entity"], pfad.name
 

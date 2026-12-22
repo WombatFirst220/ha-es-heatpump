@@ -21,7 +21,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .backup import (
-    ANLASS_AUTOMATISCH,
+    ANLASS_VOR_SCHREIBEN,
     ANLASS_ERSTE,
     ANLASS_MANUELL,
     ANLASS_VOR_WIEDERHERSTELLUNG,
@@ -175,7 +175,8 @@ class Sicherungsablage:
             )
             return None
 
-        if not self._sicherungen:
+        protected = anlass in (ANLASS_VOR_SCHREIBEN, ANLASS_VOR_WIEDERHERSTELLUNG)
+        if not self._sicherungen and not protected:
             anlass = ANLASS_ERSTE
 
         jetzt: datetime = dt_util.now()
@@ -208,6 +209,13 @@ class Sicherungsablage:
             self._sicherungen = bleiben
 
         await self._async_speichern()
+        if protected:
+            # Store can log an I/O failure without propagating it.
+            saved = await self._store.async_load() or {}
+            if not any(row["id"] == kennung and row["pars"] == pars
+                       for row in saved.get("sicherungen", [])):
+                self._sicherungen.remove(sicherung)
+                raise ValueError("Sicherung nicht lesbar. Schreibvorgang abgebrochen.")
         _LOGGER.info(
             "ES Heatpump: Konfiguration gesichert - %s (%s, %d Werte, Prüfsumme %s)",
             kennung, anlass, len(pars), neu_summe,
@@ -294,6 +302,8 @@ class Sicherungsablage:
             grund=f"Automatisch angelegt, bevor {plan.anzahl} Werte gesetzt wurden.",
             version=version,
         )
+        if vorher is None:
+            raise ValueError("Keine Sicherung möglich, Wiederherstellung abgebrochen.")
         bericht["sicherung_vorher"] = vorher.kurzfassung() if vorher else None
 
         geschrieben: list[str] = []

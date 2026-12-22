@@ -1,7 +1,23 @@
 {
   "config": {
     "step": {
-      "user": {
+      "reauth_confirm": {
+        "title": "ES Warmtepomp – opnieuw aanmelden",
+        "description": "Het portaal myheatpump.com heeft de opgeslagen inloggegevens voor {username} geweigerd. Voer het huidige wachtwoord in om verder te gaan.",
+        "data": {
+          "password": "Wachtwoord"
+        }
+      },
+      "reconfigure": {
+        "title": "ES Warmtepomp – Opnieuw configureren",
+        "description": "Wijzig de portaal-URL en de inloggegevens van deze vermelding (momenteel {username}). De aanmelding wordt gecontroleerd voordat iets wordt opgeslagen. Back-ups, energietellers en geschiedenis blijven behouden; wijzigt de gebruikersnaam, dan behouden entiteiten en apparaat hun entiteit-ID's.",
+        "data": {
+          "username": "Gebruikersnaam (e-mailadres)",
+          "password": "Wachtwoord",
+          "base_url": "Portaal-URL"
+        }
+      },
+      "cloud": {
         "title": "ES Warmtepomp – Inloggegevens",
         "description": "Voer je inloggegevens voor het myheatpump.com-portaal in. De integratie logt automatisch in en haalt alle sensorgegevens op. Heb je een EU-account? Kies https://eu.myheatpump.com uit het keuzemenu.",
         "data": {
@@ -23,33 +39,46 @@
           "backup_keep": "Aantal te bewaren back-ups (0 = onbeperkt). Back-ups van vóór een schrijfactie of herstel worden nooit verwijderd."
         }
       },
-      "reauth_confirm": {
-        "title": "ES Warmtepomp – opnieuw aanmelden",
-        "description": "Het portaal myheatpump.com heeft de opgeslagen inloggegevens voor {username} geweigerd. Voer het huidige wachtwoord in om verder te gaan.",
-        "data": {
-          "password": "Wachtwoord"
+      "user": {
+        "menu_options": {
+          "cloud": "Portal / hybrid",
+          "local": "Lokale sensoren"
         }
       },
-      "reconfigure": {
-        "title": "ES Warmtepomp – Opnieuw configureren",
-        "description": "Wijzig de portaal-URL en de inloggegevens van deze vermelding (momenteel {username}). De aanmelding wordt gecontroleerd voordat iets wordt opgeslagen. Back-ups, energietellers en geschiedenis blijven behouden; wijzigt de gebruikersnaam, dan behouden entiteiten en apparaat hun entiteit-ID's.",
+      "device": {
+        "title": "Kies warmtepomp",
         "data": {
-          "username": "Gebruikersnaam (e-mailadres)",
-          "password": "Wachtwoord",
-          "base_url": "Portaal-URL"
+          "device_key": "Apparaat (mn / devid)"
+        }
+      },
+      "local": {
+        "title": "Lokale sensoren",
+        "data": {
+          "local_par4": "Aanvoer °C",
+          "local_par5": "Retour °C",
+          "local_par20": "Compressor Hz",
+          "local_par1": "Bedrijf 0–5",
+          "local_par7": "Warm water °C",
+          "local_par8": "Buffer °C",
+          "local_par24": "Buiten °C",
+          "local_par11": "Kamer °C",
+          "flow_rate": "Volumestroom verwarmingscircuit (m³/u)",
+          "flow_rate_dhw": "Volumestroom warmwatercircuit (m³/u)"
         }
       }
     },
     "error": {
       "invalid_auth": "Inloggen mislukt — controleer gebruikersnaam en wachtwoord.",
       "cannot_connect": "Verbinding met portaal mislukt. Controleer de URL (EU-gebruikers: https://eu.myheatpump.com) en je netwerk.",
-      "unknown": "Onbekende fout — bekijk de Home Assistant logs."
+      "unknown": "Onbekende fout — bekijk de Home Assistant logs.",
+      "invalid_local": "Controleer sensoren, eenheden en ouderdom."
     },
     "abort": {
       "already_configured": "Deze warmtepomp is al geconfigureerd.",
       "reauth_successful": "Inloggegevens bijgewerkt, de integratie wordt opnieuw gestart.",
       "reconfigure_successful": "Instellingen opgeslagen, de integratie wordt opnieuw gestart.",
-      "benutzer_bereits_eingerichtet": "Een andere ES Heatpump-vermelding gebruikt deze gebruikersnaam al. Verwijder die vermelding eerst of kies een andere gebruikersnaam."
+      "benutzer_bereits_eingerichtet": "Een andere ES Heatpump-vermelding gebruikt deze gebruikersnaam al. Verwijder die vermelding eerst of kies een andere gebruikersnaam.",
+      "local_options": "Wijzig lokale sensoren in de opties."
     }
   },
   "options": {
@@ -74,7 +103,25 @@
           "backup_interval_h": "Automatische back-up (uren)",
           "backup_keep": "Te bewaren back-ups",
           "base_url": "Portaal-URL",
-          "scan_interval": "Update-interval (seconden)"
+          "scan_interval": "Update-interval (seconden)",
+          "heat_meter": "Brutowarmte (kWh)",
+          "price_sensor": "Stroomprijs (EUR/kWh)",
+          "pv_surplus": "Zonneoverschot (W)",
+          "humidity_sensor": "Luchtvochtigheid buiten (%)",
+          "forecast_sensor": "Temperatuurverwachting (°C)",
+          "circuit_l": "Effectieve circuitinhoud (l)",
+          "reference_price": "Referentietarief (EUR/kWh)",
+          "pv_threshold": "Zonnedrempel (W)",
+          "local_par4": "Aanvoer °C",
+          "local_par5": "Retour °C",
+          "local_par20": "Compressor Hz",
+          "local_par1": "Bedrijf 0–5",
+          "local_par7": "Warm water °C",
+          "local_par8": "Buffer °C",
+          "local_par24": "Buiten °C",
+          "local_par11": "Kamer °C",
+          "source_mode": "Meetbron",
+          "local_max_age": "Maximale leeftijd (s)"
         },
         "data_description": {
           "model": "De keuze vult het nominale debiet uit het datablad in.",
@@ -106,7 +153,15 @@
               "energy_entity": "Stroommeter van de warmtepomp (kWh)",
               "flow_entity": "Debietsensor",
               "dhw_margin_k": "Drempel warmtapwater",
-              "mode_source_entity": "Bron voor bedrijfsmodus"
+              "mode_source_entity": "Bron voor bedrijfsmodus",
+              "heat_meter": "Brutowarmte (kWh)",
+              "price_sensor": "Stroomprijs (EUR/kWh)",
+              "pv_surplus": "Zonneoverschot (W)",
+              "humidity_sensor": "Luchtvochtigheid buiten (%)",
+              "forecast_sensor": "Temperatuurverwachting (°C)",
+              "circuit_l": "Effectieve circuitinhoud (l)",
+              "reference_price": "Referentietarief (EUR/kWh)",
+              "pv_threshold": "Zonnedrempel (W)"
             },
             "data_description": {
               "model": "De keuze vult het nominale debiet uit het datablad in.",
@@ -151,11 +206,24 @@
             "name": "Verbinding met het portaal",
             "data": {
               "base_url": "Portaal-URL",
-              "scan_interval": "Update-interval (seconden)"
+              "scan_interval": "Update-interval (seconden)",
+              "local_par4": "Aanvoer °C",
+              "local_par5": "Retour °C",
+              "local_par20": "Compressor Hz",
+              "local_par1": "Bedrijf 0–5",
+              "local_par7": "Warm water °C",
+              "local_par8": "Buffer °C",
+              "local_par24": "Buiten °C",
+              "local_par11": "Kamer °C",
+              "source_mode": "Meetbron",
+              "local_max_age": "Maximale leeftijd (s)"
             }
           }
         }
       }
+    },
+    "error": {
+      "invalid_local": "Controleer sensoren, eenheden en ouderdom."
     }
   },
   "selector": {
@@ -180,11 +248,27 @@
     },
     "cop_unplausibel": {
       "title": "Onwaarschijnlijke COP – controleer het debiet",
-      "description": "De actuele COP lag tijdens bedrijf meerdere metingen achter elkaar onder 1 (laatste waarde: {cop}). Dat is fysiek onmogelijk – de warmtepomp zou minder warmte afgeven dan hij aan stroom opneemt.\n\nThermisch vermogen en COP worden berekend uit het ingestelde debiet (momenteel {volumenstrom} m³/h), en dat is vrijwel zeker te laag. Nominale waarde volgens het datablad: {richtwert}.\n\nCorrigeer dit in de opties van de integratie onder \"Meting en berekening → Volumestroom verwarmingscircuit\" (of kies uw model). Deze melding verdwijnt vanzelf zodra de COP weer plausibel is."
+      "description": "Controleer metingen en debiet (COP {cop}, {volumenstrom} m³/h, {richtwert})."
     },
     "cop_unplausibel_warmwasser": {
       "title": "Onwaarschijnlijke COP bij warm tapwater – controleer het tapwaterdebiet",
-      "description": "Tijdens het verwarmen van tapwater lag de actuele COP meerdere metingen achter elkaar onder 1 (laatste waarde: {cop}). Dat is fysisch onmogelijk.\n\nIn tapwaterbedrijf wordt het thermisch vermogen berekend uit het ingestelde debiet van het tapwatercircuit (nu {volumenstrom} m³/h), en dat is vrijwel zeker te laag. De ingebouwde circulatiepomp P0 voedt zowel het verwarmings- als het tapwatercircuit. Tenzij het display een andere pompstand voor tapwater toont, is het tapwaterdebiet ongeveer gelijk aan dat van het verwarmingscircuit (nu {heizkreis} m³/h). Nominale waarde volgens datasheet: {richtwert}.\n\nCorrigeer het in de integratie-opties onder \"Meting en berekening → Volumestroom warmwatercircuit\". Deze melding verdwijnt vanzelf zodra de COP weer plausibel is."
+      "description": "Controleer metingen en debiet (COP {cop}, {volumenstrom} m³/h, {richtwert}). Volumestroom warmwatercircuit ↔ Volumestroom verwarmingscircuit ({heizkreis} m³/h)."
+    },
+    "monitor_restore_pending": {
+      "title": "Herstel in afwachting",
+      "description": "Controleer metingen, verbinding en instellingen op de regelaar."
+    },
+    "monitor_frozen": {
+      "title": "Ongewijzigde waarden",
+      "description": "Controleer metingen, verbinding en instellingen op de regelaar."
+    },
+    "monitor_power_mismatch": {
+      "title": "Stroom bij stilstand",
+      "description": "Controleer metingen, verbinding en instellingen op de regelaar."
+    },
+    "monitor_low_spread": {
+      "title": "Klein temperatuurverschil",
+      "description": "Controleer metingen, verbinding en instellingen op de regelaar."
     }
   },
   "entity": {
@@ -580,7 +664,68 @@
         }
       },
       "volumenstrom_kalibriert": {
-        "name": "Gemeten debiet"
+        "name": "Geschat debiet uit warmwaterbereiding"
+      },
+      "anlagenstatus": {
+        "name": "Installatiestatus",
+        "state": {
+          "ok": "Normaal",
+          "missing": "Metingen ontbreken",
+          "meter_missing": "Warmtemeter ontbreekt",
+          "cycling": "Pendelen",
+          "no_flow": "Geen debiet",
+          "power_mismatch": "Stroom bij stilstand",
+          "low_spread": "Klein temperatuurverschil",
+          "long_dhw": "Lange warmwatercyclus",
+          "long_defrost": "Lang ontdooien",
+          "frozen": "Ongewijzigde waarden",
+          "flow_fallback": "Vervangend debiet",
+          "cloud_fallback": "Terugval naar cloud",
+          "price_missing": "Stroomprijs ontbreekt",
+          "restore_pending": "Herstel in afwachting",
+          "frequent_defrost": "Vaak ontdooien",
+          "efficiency_drop": "Rendementsverlies",
+          "target_missed": "Warmwaterdoel niet bereikt"
+        }
+      },
+      "messwertalter": {
+        "name": "Tijd sinds meetwijziging"
+      },
+      "abtauungen_heute": {
+        "name": "Ontdooiingen vandaag"
+      },
+      "abtaudauer": {
+        "name": "Ontdooitijd"
+      },
+      "abtauenergie": {
+        "name": "Warmteverlies bij ontdooien"
+      },
+      "abtaustrom": {
+        "name": "Stroom voor ontdooien"
+      },
+      "waerme_netto": {
+        "name": "Nettowarmte"
+      },
+      "arbeitszahl_netto": {
+        "name": "Nettorendement"
+      },
+      "heizvergleich": {
+        "name": "Weersgecorrigeerde vermogensverandering"
+      },
+      "stromkosten": {
+        "name": "Stroomkosten"
+      },
+      "waermepreis": {
+        "name": "Warmteprijs"
+      },
+      "ladefenster": {
+        "name": "Laadvenster warm water",
+        "state": {
+          "solar": "Zonneoverschot",
+          "cheap": "Laag tarief",
+          "regular": "Normaal",
+          "no_data": "Geen gegevens"
+        }
       }
     },
     "switch": {
@@ -788,6 +933,21 @@
         "eintrag": {
           "name": "Apparaat",
           "description": "Alleen nodig als er meerdere apparaten zijn ingesteld."
+        }
+      }
+    },
+    "warmwasser_temporaer": {
+      "name": "Tijdelijke warmwatertemperatuur",
+      "description": "Herstelt alleen bij ongewijzigd doel.",
+      "fields": {
+        "eintrag": {
+          "name": "Item"
+        },
+        "temperatur": {
+          "name": "Temperatuur"
+        },
+        "minuten": {
+          "name": "Minuten"
         }
       }
     }

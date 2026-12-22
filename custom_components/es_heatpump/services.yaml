@@ -180,3 +180,28 @@ parameter_setzen:
       name: Anlage
       selector:
         text:
+
+warmwasser_temporaer:
+  name: Warmwasser vorübergehend einstellen
+  description: Stellt den ursprünglichen Sollwert nach Ablauf nur bei unverändertem Zielwert wieder her.
+  fields:
+    eintrag:
+      selector:
+        config_entry:
+          integration: es_heatpump
+    temperatur:
+      required: true
+      selector:
+        number:
+          min: 25
+          max: 75
+          step: 1
+          unit_of_measurement: °C
+    minuten:
+      required: true
+      selector:
+        number:
+          mode: box
+          min: 1
+          max: 240
+          step: 1

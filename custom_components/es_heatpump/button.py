@@ -12,7 +12,6 @@ from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_USERNAME
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -34,7 +33,7 @@ async def async_setup_entry(
     koord = daten.get("settings")
     if koord is None:
         return
-    username = entry.data[CONF_USERNAME]
+    username = entry.data.get("entity_namespace") or entry.data.get(CONF_USERNAME)
     info = baue_device_info(
         username, daten["api"]._base_url, daten["api"].stammdaten, koord.data
     )
@@ -56,17 +55,8 @@ class SicherungJetztButton(CoordinatorEntity, ButtonEntity):
         self._attr_device_info = device_info
 
     async def async_press(self) -> None:
-        if not self.coordinator.data:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN,
-                translation_key="konfiguration_unbekannt",
-            )
-        sicherung = await self.coordinator.ablage.async_erstelle(
-            dict(self.coordinator.data),
-            self.coordinator.api.stammdaten.als_dict(),
-            anlass=ANLASS_MANUELL,
-            label="Von Hand ausgelöst",
-            version=getattr(self.coordinator, "_version", ""),
+        sicherung = await self.coordinator.async_sichern(
+            anlass=ANLASS_MANUELL, label="Von Hand ausgelöst",
         )
         _LOGGER.info(
             "ES Heatpump: Sicherung %s von Hand angelegt",

@@ -71,8 +71,7 @@ DEFAULT_HYDRAULIC_CARD   = True
 #
 #   Setting flow_rate too low is the single most common configuration error:
 #   the thermal power and COP are CALCULATED from it, so a wrong value makes
-#   both meaningless.  A COP below 1 is physically impossible and always means
-#   the flow rate is too low — see the plausibility warning in sensor.py.
+#   both meaningless.  Low COP can also indicate a transient or mismatched samples.
 MODEL_UNKNOWN = "andere / unbekannt"
 
 NOMINAL_FLOW_RATES_M3H = {

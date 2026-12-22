@@ -135,7 +135,7 @@ async def async_get_config_entry_diagnostics(
     daten: dict[str, Any] = {
         "version": buendel.get("version"),
         "eintrag": {
-            "title": entry.title,
+            "title": DOMAIN,
             "version": entry.version,
             "data": dict(entry.data),
             "options": dict(entry.options),
@@ -144,7 +144,8 @@ async def async_get_config_entry_diagnostics(
         "koordinator_einstellungen": _koordinator(settings),
         "schreiben_erlaubt": getattr(settings, "schreiben_erlaubt", None),
         "messwerte": messdaten,
-        "raw_meta": raw_meta,
+        "raw_meta": sorted(raw_meta) if isinstance(raw_meta, dict) else [],
+        "source": getattr(api, "source", None),
         "einstellungen": {
             "anzahl": len(einstellungen),
             "werte": einstellungen,
@@ -161,4 +162,4 @@ async def async_get_config_entry_diagnostics(
 
     geschwaerzt = async_redact_data(daten, zu_schwaerzende_schluessel(daten))
     # Benutzername und E-Mail-Adressen auch in Texten (Titel, Gruende)
-    return schwaerze_texte(geschwaerzt, [entry.data.get(CONF_USERNAME)])
+    return schwaerze_texte(geschwaerzt, [entry.data.get(CONF_USERNAME), entry.data.get("device_key")])

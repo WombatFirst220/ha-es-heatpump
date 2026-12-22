@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 import base64
 import json
 import logging
+import math
 import time
 from datetime import timedelta
 from typing import Any
@@ -35,6 +37,7 @@ from .portal import (
     login_einordnen,
 )
 from .settings import SETTINGS
+from .sources import device_key, local_data
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -107,17 +110,29 @@ class ESHeatpumpCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         base_url: str,
         scan_interval: int,
         session: aiohttp.ClientSession | None = None,
+        config_entry=None,
+        source_mode: str = 'cloud',
     ) -> None:
         super().__init__(
             hass,
             _LOGGER,
+            **({"config_entry": config_entry}
+               if "config_entry" in inspect.signature(DataUpdateCoordinator.__init__).parameters else {}),
             name=DOMAIN,
             update_interval=timedelta(seconds=scan_interval),
         )
+        self.source_mode = source_mode
+        self.source = "cloud"
+        self.inputs = {}
+        self.device_key = None
+        self.devices = {}
+        self.allow_selection = False
         self._username = username
         self._password = password
         self._base_url = base_url.rstrip("/")
-        self._session = session if session is not None else eigene_clientsession(hass)
+        self._session = session
+        if session is None and source_mode != "local":
+            self._session = eigene_clientsession(hass)
         self._session_age: float = 0.0
         # Zaehlt jede erfolgreiche Anmeldung. Wer eine abgelaufene Sitzung
         # meldet, nennt die Nummer, mit der er gefragt hat - so meldet sich
@@ -159,6 +174,8 @@ class ESHeatpumpCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         Nach Erhalt der Sperre wird erneut geprueft: Hat der andere
         Koordinator sich in der Zwischenzeit angemeldet, bleibt es dabei.
         """
+        if self.source_mode == "local":
+            raise UpdateFailed("Portal im lokalen Modus deaktiviert")
         if not self._braucht_anmeldung() and self._mn is not None:
             return
         async with self._anmelde_lock:
@@ -200,7 +217,7 @@ class ESHeatpumpCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "__url":          "",
         }
 
-        _LOGGER.debug("ES Heatpump: authenticating as %s", self._username)
+        _LOGGER.debug("ES Heatpump: authenticating")
 
         # Alte, womoeglich abgelaufene Sitzungs-Cookies nicht mitschicken.
         try:
@@ -222,7 +239,7 @@ class ESHeatpumpCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except aiohttp.ClientResponseError as err:
             if err.status == 401:
                 raise ConfigEntryAuthFailed(
-                    f"Login rejected (HTTP {err.status}) for {self._username}"
+                    f"Login rejected (HTTP {err.status})"
                 ) from err
             raise UpdateFailed(f"Login HTTP error {err.status}: {err.message}") from err
         except Exception as err:
@@ -231,23 +248,13 @@ class ESHeatpumpCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         try:
             result: Any = json.loads(text)
         except ValueError as err:
-            raise UpdateFailed(
-                "Login: Portal antwortet nicht mit JSON (Wartung?): "
-                f"{text.strip()[:120]!r}"
-            ) from err
+            raise UpdateFailed("Login: Portal antwortet nicht mit JSON.") from err
 
         einordnung = login_einordnen(result)
         if einordnung != LOGIN_OK:
-            if isinstance(result, dict):
-                raw_msg = result.get("msg") or result.get("message") or str(result)
-            else:
-                raw_msg = str(result)[:200]
             if einordnung == LOGIN_ABGELEHNT:
-                _LOGGER.error("ES Heatpump: login failed – portal says: %s", raw_msg)
-                raise ConfigEntryAuthFailed(
-                    f"Login rejected by portal for {self._username}: {raw_msg}"
-                )
-            raise UpdateFailed(f"Login nicht bestaetigt, Portal meldet: {raw_msg}")
+                raise ConfigEntryAuthFailed("Login rejected by portal")
+            raise UpdateFailed("Login nicht bestätigt")
 
         self._session_age = time.monotonic()
         self._sitzung_nr += 1
@@ -262,7 +269,7 @@ class ESHeatpumpCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def _discover_device(self) -> None:
         """
-        Fetch the device list and store mn + devid of the first heat pump found.
+        Fetch the device list and store mn + devid of the bound heat pump.
         Called once after each login.
         """
         list_url = f"{self._base_url}{DEVICE_LIST_PATH}"
@@ -307,7 +314,17 @@ class ESHeatpumpCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "Please open a GitHub issue."
             )
 
-        first = devices[0]
+        rows = [r for r in devices if isinstance(r, dict) and device_key(r)]
+        self.devices = {device_key(r): r for r in rows}
+        if not rows or len(self.devices) != len(devices):
+            raise UpdateFailed("Fehlende oder mehrdeutige Gerätekennung")
+        if not self.device_key:
+            if len(rows) > 1 and not self.allow_selection:
+                raise UpdateFailed("Mehrere Geräte gefunden. Bitte neu konfigurieren.")
+            self.device_key = device_key(rows[0])
+        if self.device_key not in self.devices:
+            raise UpdateFailed("Gebundene Wärmepumpe fehlt im Portal")
+        first = self.devices[self.device_key]
         if not isinstance(first, dict):
             raise UpdateFailed(
                 f"Unerwarteter Geraeteeintrag ({type(first).__name__}) in der "
@@ -331,10 +348,7 @@ class ESHeatpumpCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "Please open a GitHub issue."
             )
 
-        _LOGGER.info(
-            "ES Heatpump: discovered device  mn=%s  devid=%s",
-            self._mn, self._devid,
-        )
+        _LOGGER.debug("ES Heatpump: Gerät gefunden")
 
     # ------------------------------------------------------------------
     # Gemeinsamer Abruf mit Sitzungspruefung
@@ -388,9 +402,15 @@ class ESHeatpumpCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if zusatz:
                 daten.update(zusatz)
             try:
-                return await self._post_einmal(url, daten, zeitlimit, erwarte_parameter)
+                result = await self._post_einmal(url, daten, zeitlimit, erwarte_parameter)
+                for key in ("mn","devid"):
+                    if key in result and str(result[key]) != str(daten[key]):
+                        raise UpdateFailed("Portalantwort gehört zu einer anderen Anlage")
+                return result
             except SitzungAbgelaufen as err:
                 self._sitzung_verwerfen(nr)
+                if not erwarte_parameter:
+                    raise UpdateFailed("Schreibstatus unklar, keine Wiederholung") from err
                 if versuch == 2:
                     raise UpdateFailed(
                         f"{was}: Sitzung auch nach erneuter Anmeldung ungueltig ({err})"
@@ -460,7 +480,7 @@ class ESHeatpumpCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 _LOGGER.info(
                     "ES Heatpump: non-parXX response keys (diagnostic, "
                     "logged once per session): %s",
-                    extras,
+                    sorted(extras),
                 )
             self._logged_non_par_keys = True
 
@@ -573,9 +593,7 @@ class ESHeatpumpCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         _LOGGER.info(
             "ES Heatpump: setze %s (%s) auf %s", par, eintrag.name, geprueft
         )
-        # Ein Wiederholen nach erneuter Anmeldung ist hier unbedenklich: Kam
-        # die Anmeldeseite zurueck, hat das Portal den Wert nicht angenommen,
-        # und "setze par auf X" zweimal ergibt denselben Stand.
+        # Bei unklarer Bestätigung niemals den Schreibbefehl wiederholen.
         try:
             antwort = await self._post_mit_sitzung(
                 SETDATA_WRITE_PATH,
@@ -592,12 +610,14 @@ class ESHeatpumpCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # jeesite antwortet mit {"result": "true"/"false", "message": "..."}
         ergebnis = str(antwort.get("result", "")).lower()
         meldung = str(antwort.get("message") or antwort.get("msg") or "").strip()
-        if ergebnis in ("false", "0") or "fail" in meldung.lower():
+        if (ergebnis not in ("true", "1")
+                or str(antwort.get("success", True)).lower() not in ("true", "1")
+                or antwort.get("code", 0) not in (0, 200, "0", "200")
+                or antwort.get("error") or "fail" in meldung.lower()):
             raise HomeAssistantError(
-                f"Das Portal hat {par} = {geprueft} nicht angenommen: "
-                f"{meldung or antwort}"
+                f"Portalbestätigung für {par} fehlt oder ist widersprüchlich."
             )
-        _LOGGER.debug("ES Heatpump: Portal bestaetigt %s: %s", par, meldung or antwort)
+        _LOGGER.debug("ES Heatpump: Portal bestätigt %s", par)
 
     # ------------------------------------------------------------------
     # DataUpdateCoordinator interface
@@ -605,7 +625,17 @@ class ESHeatpumpCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def _async_update_data(self) -> dict[str, Any]:
         """Main poll loop: login → discover device → fetch sensor data."""
+        if self.source_mode in ("local", "hybrid"):
+            try:
+                data = local_data(self.hass.states.get, self.inputs)
+            except (TypeError, ValueError) as err:
+                if self.source_mode == "local":
+                    raise UpdateFailed(f"Lokale Messwerte fehlen: {err}") from err
+            else:
+                self.source = "local"
+                return data
         raw = await self._fetch_realdata()
+        self.source = "cloud"
         return self._normalize(raw)
 
     async def async_validate_credentials(self) -> bool:
@@ -615,7 +645,8 @@ class ESHeatpumpCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         Raises UpdateFailed on network/portal errors.
         """
         await self._async_sicherstellen_angemeldet()
-        await self._fetch_realdata()
+        if not self.allow_selection or len(self.devices) == 1:
+            await self._fetch_realdata()
         return True
 
 
@@ -628,6 +659,7 @@ def _safe_float(value: Any) -> float | None:
     if value is None:
         return None
     try:
-        return float(str(value).replace(",", ".").strip())
+        number = float(str(value).replace(",", ".").strip())
+        return number if math.isfinite(number) else None
     except (ValueError, TypeError):
         return None

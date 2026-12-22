@@ -1,7 +1,23 @@
 {
   "config": {
     "step": {
-      "user": {
+      "reauth_confirm": {
+        "title": "ES Wärmepumpe – erneut anmelden",
+        "description": "Das Portal myheatpump.com hat die gespeicherten Zugangsdaten für {username} abgelehnt. Gib das aktuelle Passwort ein, um fortzufahren.",
+        "data": {
+          "password": "Passwort"
+        }
+      },
+      "reconfigure": {
+        "title": "ES Wärmepumpe – Neu konfigurieren",
+        "description": "Portal-URL und Zugangsdaten dieses Eintrags ändern (derzeit {username}). Die Anmeldung wird vor dem Speichern geprüft. Sicherungen, Energiezähler und Verlauf bleiben erhalten; ändert sich der Benutzer, behalten Entities und Gerät ihre Entity-IDs.",
+        "data": {
+          "username": "Benutzername (E-Mail-Adresse)",
+          "password": "Passwort",
+          "base_url": "Portal-URL"
+        }
+      },
+      "cloud": {
         "title": "ES Wärmepumpe – Zugangsdaten",
         "description": "Gib deine Zugangsdaten für das myheatpump.com-Portal ein. Die Integration meldet sich automatisch an und ruft alle Sensordaten ab. EU-Account? Wähle https://eu.myheatpump.com im Dropdown.",
         "data": {
@@ -23,33 +39,46 @@
           "backup_keep": "Anzahl aufbewahrter Sicherungen (0 = unbegrenzt). Sicherungen vor einem Schreibzugriff oder einer Wiederherstellung werden nie gelöscht."
         }
       },
-      "reauth_confirm": {
-        "title": "ES Wärmepumpe – erneut anmelden",
-        "description": "Das Portal myheatpump.com hat die gespeicherten Zugangsdaten für {username} abgelehnt. Gib das aktuelle Passwort ein, um fortzufahren.",
-        "data": {
-          "password": "Passwort"
+      "user": {
+        "menu_options": {
+          "cloud": "Portal / Hybrid",
+          "local": "Lokale Sensoren"
         }
       },
-      "reconfigure": {
-        "title": "ES Wärmepumpe – Neu konfigurieren",
-        "description": "Portal-URL und Zugangsdaten dieses Eintrags ändern (derzeit {username}). Die Anmeldung wird vor dem Speichern geprüft. Sicherungen, Energiezähler und Verlauf bleiben erhalten; ändert sich der Benutzer, behalten Entities und Gerät ihre Entity-IDs.",
+      "device": {
+        "title": "Wärmepumpe auswählen",
         "data": {
-          "username": "Benutzername (E-Mail-Adresse)",
-          "password": "Passwort",
-          "base_url": "Portal-URL"
+          "device_key": "Gerät (mn / devid)"
+        }
+      },
+      "local": {
+        "title": "Lokale Messwerte",
+        "data": {
+          "local_par4": "Vorlauf °C",
+          "local_par5": "Rücklauf °C",
+          "local_par20": "Verdichter Hz",
+          "local_par1": "Betriebsart 0–5",
+          "local_par7": "Warmwasser °C",
+          "local_par8": "Puffer °C",
+          "local_par24": "Außen °C",
+          "local_par11": "Raum °C",
+          "flow_rate": "Volumenstrom Heizkreislauf (m³/h)",
+          "flow_rate_dhw": "Volumenstrom Brauchwasserkreis (m³/h)"
         }
       }
     },
     "error": {
       "invalid_auth": "Anmeldung fehlgeschlagen – Benutzername oder Passwort falsch.",
       "cannot_connect": "Verbindung zum Portal fehlgeschlagen. URL prüfen (EU-Nutzer: https://eu.myheatpump.com) und Netzwerk.",
-      "unknown": "Unbekannter Fehler – bitte die Home-Assistant-Logs prüfen."
+      "unknown": "Unbekannter Fehler – bitte die Home-Assistant-Logs prüfen.",
+      "invalid_local": "Lokale Sensoren, Einheiten und Aktualität prüfen."
     },
     "abort": {
       "already_configured": "Diese Wärmepumpe ist bereits eingerichtet.",
       "reauth_successful": "Zugangsdaten aktualisiert, die Integration startet neu.",
       "reconfigure_successful": "Einstellungen gespeichert, die Integration startet neu.",
-      "benutzer_bereits_eingerichtet": "Ein anderer ES-Heatpump-Eintrag verwendet diesen Benutzer bereits. Diesen Eintrag zuerst entfernen oder einen anderen Benutzer wählen."
+      "benutzer_bereits_eingerichtet": "Ein anderer ES-Heatpump-Eintrag verwendet diesen Benutzer bereits. Diesen Eintrag zuerst entfernen oder einen anderen Benutzer wählen.",
+      "local_options": "Lokale Sensoren in den Optionen ändern."
     }
   },
   "options": {
@@ -74,7 +103,25 @@
           "backup_interval_h": "Automatische Sicherung (Stunden)",
           "backup_keep": "Aufbewahrte Sicherungen",
           "base_url": "Portal-URL",
-          "scan_interval": "Aktualisierungsintervall (Sekunden)"
+          "scan_interval": "Aktualisierungsintervall (Sekunden)",
+          "heat_meter": "Brutto-Wärmemengenzähler (kWh)",
+          "price_sensor": "Strompreis (EUR/kWh)",
+          "pv_surplus": "PV-Überschuss (W)",
+          "humidity_sensor": "Außenluftfeuchte (%)",
+          "forecast_sensor": "Temperaturprognose (°C)",
+          "circuit_l": "Wirksames Kreisvolumen (l)",
+          "reference_price": "Referenztarif (EUR/kWh)",
+          "pv_threshold": "PV-Schwelle (W)",
+          "local_par4": "Vorlauf °C",
+          "local_par5": "Rücklauf °C",
+          "local_par20": "Verdichter Hz",
+          "local_par1": "Betriebsart 0–5",
+          "local_par7": "Warmwasser °C",
+          "local_par8": "Puffer °C",
+          "local_par24": "Außen °C",
+          "local_par11": "Raum °C",
+          "source_mode": "Messwertquelle",
+          "local_max_age": "Maximales Alter (s)"
         },
         "data_description": {
           "model": "Die Auswahl setzt den Nennvolumenstrom aus dem Datenblatt.",
@@ -106,7 +153,15 @@
               "energy_entity": "Stromzähler der Wärmepumpe (kWh)",
               "flow_entity": "Volumenstrom-Sensor",
               "dhw_margin_k": "Schwelle Brauchwasser-Erkennung",
-              "mode_source_entity": "Betriebsart-Quelle"
+              "mode_source_entity": "Betriebsart-Quelle",
+              "heat_meter": "Brutto-Wärmemengenzähler (kWh)",
+              "price_sensor": "Strompreis (EUR/kWh)",
+              "pv_surplus": "PV-Überschuss (W)",
+              "humidity_sensor": "Außenluftfeuchte (%)",
+              "forecast_sensor": "Temperaturprognose (°C)",
+              "circuit_l": "Wirksames Kreisvolumen (l)",
+              "reference_price": "Referenztarif (EUR/kWh)",
+              "pv_threshold": "PV-Schwelle (W)"
             },
             "data_description": {
               "model": "Die Auswahl setzt den Nennvolumenstrom aus dem Datenblatt.",
@@ -151,11 +206,24 @@
             "name": "Verbindung zum Portal",
             "data": {
               "base_url": "Portal-URL",
-              "scan_interval": "Aktualisierungsintervall (Sekunden)"
+              "scan_interval": "Aktualisierungsintervall (Sekunden)",
+              "local_par4": "Vorlauf °C",
+              "local_par5": "Rücklauf °C",
+              "local_par20": "Verdichter Hz",
+              "local_par1": "Betriebsart 0–5",
+              "local_par7": "Warmwasser °C",
+              "local_par8": "Puffer °C",
+              "local_par24": "Außen °C",
+              "local_par11": "Raum °C",
+              "source_mode": "Messwertquelle",
+              "local_max_age": "Maximales Alter (s)"
             }
           }
         }
       }
+    },
+    "error": {
+      "invalid_local": "Lokale Sensoren, Einheiten und Aktualität prüfen."
     }
   },
   "selector": {
@@ -180,11 +248,27 @@
     },
     "cop_unplausibel": {
       "title": "Unplausibler COP – Volumenstrom prüfen",
-      "description": "Der aktuelle COP lag im Betrieb mehrere Messungen in Folge unter 1 (zuletzt {cop}). Das ist physikalisch unmöglich – die Wärmepumpe gäbe weniger Wärme ab, als sie Strom aufnimmt.\n\nThermische Leistung und COP werden aus dem eingestellten Volumenstrom berechnet (derzeit {volumenstrom} m³/h), und der ist fast sicher zu niedrig. Nennwert laut Datenblatt: {richtwert}.\n\nIn den Integrationsoptionen unter „Messung und Berechnung → Volumenstrom Heizkreis“ korrigieren (oder das Modell wählen). Dieser Hinweis verschwindet von selbst, sobald der COP wieder plausibel ist."
+      "description": "COP wiederholt unter 1 (zuletzt {cop}). Strommessung, Spreizung und Volumenstrom prüfen ({volumenstrom} m³/h, Nennwert {richtwert})."
     },
     "cop_unplausibel_warmwasser": {
       "title": "Unplausibler COP beim Warmwasser – Volumenstrom Warmwasser prüfen",
-      "description": "Während der Warmwasserbereitung lag der aktuelle COP mehrere Abrufe hintereinander unter 1 (zuletzt {cop}). Das ist physikalisch unmöglich.\n\nIm Warmwasserbetrieb wird die thermische Leistung aus dem eingestellten Volumenstrom des Warmwasserkreises berechnet (aktuell {volumenstrom} m³/h), und der ist fast sicher zu niedrig. Die eingebaute Umwälzpumpe P0 versorgt Heiz- und Warmwasserkreis. Solange am Display keine andere Pumpenstufe für Warmwasser eingestellt ist, entspricht der Warmwasser-Volumenstrom etwa dem des Heizkreises (aktuell {heizkreis} m³/h). Nennwert laut Datenblatt: {richtwert}.\n\nKorrigieren unter Optionen → „Messung und Berechnung → Volumenstrom Brauchwasserkreis“. Der Hinweis verschwindet von selbst, sobald der COP wieder plausibel ist."
+      "description": "COP wiederholt unter 1 (zuletzt {cop}). Strommessung, Spreizung und Volumenstrom prüfen ({volumenstrom} m³/h, Nennwert {richtwert}). Volumenstrom Brauchwasserkreis mit dem Heizkreis vergleichen ({heizkreis} m³/h)."
+    },
+    "monitor_restore_pending": {
+      "title": "Rückstellung ausstehend",
+      "description": "Warmwassersollwert am Regler, Portalverbindung und Schreibfreigabe prüfen."
+    },
+    "monitor_frozen": {
+      "title": "Messwerte unverändert",
+      "description": "Aktualisierung prüfen und Verdichterfrequenz mit der Strommessung vergleichen."
+    },
+    "monitor_power_mismatch": {
+      "title": "Leistung trotz Stillstand",
+      "description": "Zusatzverbraucher und Aktualität der Verdichterfrequenz prüfen."
+    },
+    "monitor_low_spread": {
+      "title": "Geringe Spreizung",
+      "description": "Vorlauf und Rücklauf vergleichen und auf Betriebsartwechsel prüfen."
     }
   },
   "entity": {
@@ -580,7 +664,68 @@
         }
       },
       "volumenstrom_kalibriert": {
-        "name": "Volumenstrom gemessen"
+        "name": "Volumenstrom aus Warmwasser geschätzt"
+      },
+      "anlagenstatus": {
+        "name": "Anlagenstatus",
+        "state": {
+          "ok": "Normal",
+          "missing": "Messwerte fehlen",
+          "meter_missing": "Wärmezähler fehlt",
+          "cycling": "Takten",
+          "no_flow": "Kein Durchfluss",
+          "power_mismatch": "Leistung trotz Stillstand",
+          "low_spread": "Geringe Spreizung",
+          "long_dhw": "Lange Warmwasserladung",
+          "long_defrost": "Langes Abtauen",
+          "frozen": "Messwerte unverändert",
+          "flow_fallback": "Ersatzvolumenstrom",
+          "cloud_fallback": "Cloud-Rückfall",
+          "price_missing": "Strompreis fehlt",
+          "restore_pending": "Rückstellung ausstehend",
+          "frequent_defrost": "Häufiges Abtauen",
+          "efficiency_drop": "Effizienzabfall",
+          "target_missed": "Warmwasserziel verfehlt"
+        }
+      },
+      "messwertalter": {
+        "name": "Zeit seit Messwertänderung"
+      },
+      "abtauungen_heute": {
+        "name": "Abtauungen heute"
+      },
+      "abtaudauer": {
+        "name": "Abtaudauer"
+      },
+      "abtauenergie": {
+        "name": "Abtauenergie"
+      },
+      "abtaustrom": {
+        "name": "Abtaustrom"
+      },
+      "waerme_netto": {
+        "name": "Wärme netto"
+      },
+      "arbeitszahl_netto": {
+        "name": "Arbeitszahl netto"
+      },
+      "heizvergleich": {
+        "name": "Wetterbereinigte Leistungsänderung"
+      },
+      "stromkosten": {
+        "name": "Stromkosten"
+      },
+      "waermepreis": {
+        "name": "Wärmepreis"
+      },
+      "ladefenster": {
+        "name": "Warmwasser-Ladefenster",
+        "state": {
+          "solar": "PV-Überschuss",
+          "cheap": "Günstiger Tarif",
+          "regular": "Regulär",
+          "no_data": "Keine Daten"
+        }
       }
     },
     "switch": {
@@ -788,6 +933,21 @@
         "eintrag": {
           "name": "Anlage",
           "description": "Nur nötig, wenn mehrere Anlagen eingerichtet sind."
+        }
+      }
+    },
+    "warmwasser_temporaer": {
+      "name": "Warmwasser vorübergehend einstellen",
+      "description": "Stellt nur bei unverändertem Zielwert zurück.",
+      "fields": {
+        "eintrag": {
+          "name": "Eintrag"
+        },
+        "temperatur": {
+          "name": "Temperatur"
+        },
+        "minuten": {
+          "name": "Minuten"
         }
       }
     }

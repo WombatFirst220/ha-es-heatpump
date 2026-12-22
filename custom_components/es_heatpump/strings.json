@@ -1,7 +1,23 @@
 {
   "config": {
     "step": {
-      "user": {
+      "reauth_confirm": {
+        "title": "ES Heat Pump – Sign in again",
+        "description": "The myheatpump.com portal rejected the stored credentials for {username}. Enter the current password to resume.",
+        "data": {
+          "password": "Password"
+        }
+      },
+      "reconfigure": {
+        "title": "ES Heat Pump – Reconfigure",
+        "description": "Change the portal URL and the credentials of this entry (currently {username}). The login is checked before anything is saved. Backups, energy counters and history are kept; if the username changes, entities and the device keep their entity IDs.",
+        "data": {
+          "username": "Username (e-mail address)",
+          "password": "Password",
+          "base_url": "Portal URL"
+        }
+      },
+      "cloud": {
         "title": "ES Heat Pump – Credentials",
         "description": "Enter your myheatpump.com portal credentials. The integration logs in automatically and fetches all sensor data. For EU portal accounts, pick https://eu.myheatpump.com from the dropdown.",
         "data": {
@@ -23,33 +39,46 @@
           "backup_keep": "Number of backups to keep (0 = unlimited). Backups taken before a write or a restore are never deleted."
         }
       },
-      "reauth_confirm": {
-        "title": "ES Heat Pump – Sign in again",
-        "description": "The myheatpump.com portal rejected the stored credentials for {username}. Enter the current password to resume.",
-        "data": {
-          "password": "Password"
+      "user": {
+        "menu_options": {
+          "cloud": "Portal / hybrid",
+          "local": "Local sensors"
         }
       },
-      "reconfigure": {
-        "title": "ES Heat Pump – Reconfigure",
-        "description": "Change the portal URL and the credentials of this entry (currently {username}). The login is checked before anything is saved. Backups, energy counters and history are kept; if the username changes, entities and the device keep their entity IDs.",
+      "device": {
+        "title": "Select heat pump",
         "data": {
-          "username": "Username (e-mail address)",
-          "password": "Password",
-          "base_url": "Portal URL"
+          "device_key": "Device (mn / devid)"
+        }
+      },
+      "local": {
+        "title": "Local inputs",
+        "data": {
+          "local_par4": "Flow °C",
+          "local_par5": "Return °C",
+          "local_par20": "Compressor Hz",
+          "local_par1": "Mode 0–5",
+          "local_par7": "DHW °C",
+          "local_par8": "Buffer °C",
+          "local_par24": "Outdoor °C",
+          "local_par11": "Room °C",
+          "flow_rate": "Heating-loop flow rate (m³/h)",
+          "flow_rate_dhw": "DHW-loop flow rate (m³/h)"
         }
       }
     },
     "error": {
       "invalid_auth": "Login failed — wrong username or password.",
       "cannot_connect": "Connection to portal failed. Check the URL (EU users: https://eu.myheatpump.com) and your network.",
-      "unknown": "Unknown error — please check the Home Assistant logs."
+      "unknown": "Unknown error — please check the Home Assistant logs.",
+      "invalid_local": "Check local sensors, units and freshness."
     },
     "abort": {
       "already_configured": "This heat pump is already configured.",
       "reauth_successful": "Credentials updated, the integration is restarting.",
       "reconfigure_successful": "Settings saved, the integration is restarting.",
-      "benutzer_bereits_eingerichtet": "Another ES Heatpump entry already uses this username. Remove that entry first or choose a different username."
+      "benutzer_bereits_eingerichtet": "Another ES Heatpump entry already uses this username. Remove that entry first or choose a different username.",
+      "local_options": "Use options to change local sensors."
     }
   },
   "options": {
@@ -74,7 +103,25 @@
           "backup_interval_h": "Automatic backup (hours)",
           "backup_keep": "Backups to keep",
           "base_url": "Portal URL",
-          "scan_interval": "Update interval (seconds)"
+          "scan_interval": "Update interval (seconds)",
+          "heat_meter": "Gross heat meter (kWh)",
+          "price_sensor": "Tariff (EUR/kWh)",
+          "pv_surplus": "PV surplus (W)",
+          "humidity_sensor": "Outdoor humidity (%)",
+          "forecast_sensor": "Outdoor forecast (°C)",
+          "circuit_l": "Effective circuit volume (l)",
+          "reference_price": "Reference tariff (EUR/kWh)",
+          "pv_threshold": "PV threshold (W)",
+          "local_par4": "Flow °C",
+          "local_par5": "Return °C",
+          "local_par20": "Compressor Hz",
+          "local_par1": "Mode 0–5",
+          "local_par7": "DHW °C",
+          "local_par8": "Buffer °C",
+          "local_par24": "Outdoor °C",
+          "local_par11": "Room °C",
+          "source_mode": "Measurement source",
+          "local_max_age": "Maximum age (s)"
         },
         "data_description": {
           "model": "Selecting it fills in the datasheet nominal flow rate.",
@@ -106,7 +153,15 @@
               "energy_entity": "Heat pump electricity meter (kWh)",
               "flow_entity": "Flow sensor",
               "dhw_margin_k": "DHW detection threshold",
-              "mode_source_entity": "Operating-mode source"
+              "mode_source_entity": "Operating-mode source",
+              "heat_meter": "Gross heat meter (kWh)",
+              "price_sensor": "Tariff (EUR/kWh)",
+              "pv_surplus": "PV surplus (W)",
+              "humidity_sensor": "Outdoor humidity (%)",
+              "forecast_sensor": "Outdoor forecast (°C)",
+              "circuit_l": "Effective circuit volume (l)",
+              "reference_price": "Reference tariff (EUR/kWh)",
+              "pv_threshold": "PV threshold (W)"
             },
             "data_description": {
               "model": "Selecting it fills in the datasheet nominal flow rate.",
@@ -151,11 +206,24 @@
             "name": "Portal connection",
             "data": {
               "base_url": "Portal URL",
-              "scan_interval": "Update interval (seconds)"
+              "scan_interval": "Update interval (seconds)",
+              "local_par4": "Flow °C",
+              "local_par5": "Return °C",
+              "local_par20": "Compressor Hz",
+              "local_par1": "Mode 0–5",
+              "local_par7": "DHW °C",
+              "local_par8": "Buffer °C",
+              "local_par24": "Outdoor °C",
+              "local_par11": "Room °C",
+              "source_mode": "Measurement source",
+              "local_max_age": "Maximum age (s)"
             }
           }
         }
       }
+    },
+    "error": {
+      "invalid_local": "Check local sensors, units and freshness."
     }
   },
   "selector": {
@@ -180,11 +248,27 @@
     },
     "cop_unplausibel": {
       "title": "Implausible COP – check the flow rate",
-      "description": "The current COP has been below 1 for several consecutive readings while the heat pump was running (last value: {cop}). That is physically impossible – the unit would deliver less heat than it draws in electricity.\n\nThermal power and COP are calculated from the configured flow rate (currently {volumenstrom} m³/h), which is almost certainly too low. Datasheet nominal value: {richtwert}.\n\nCorrect it in the integration options under \"Measurement and calculation → Heating-loop flow rate\" (or select your model). This notice disappears by itself as soon as the COP is plausible again."
+      "description": "COP below 1 repeatedly (last {cop}). Check power units, temperature difference and flow ({volumenstrom} m³/h, nominal {richtwert})."
     },
     "cop_unplausibel_warmwasser": {
       "title": "Implausible DHW COP – check the DHW flow rate",
-      "description": "While heating domestic hot water, the current COP has been below 1 for several consecutive readings (last value: {cop}). That is physically impossible.\n\nIn DHW mode the thermal power is calculated from the configured DHW flow rate (currently {volumenstrom} m³/h), which is almost certainly too low. The built-in circulation pump P0 serves both the heating and the DHW circuit, so unless the controller display shows a different pump step for DHW, the DHW flow is about the same as the heating flow (currently {heizkreis} m³/h). Datasheet nominal value: {richtwert}.\n\nCorrect it in the integration options under \"Measurement and calculation → DHW-loop flow rate\". This notice disappears by itself as soon as the COP is plausible again."
+      "description": "COP below 1 repeatedly (last {cop}). Check power units, temperature difference and flow ({volumenstrom} m³/h, nominal {richtwert}). DHW-loop flow rate — compare with heating ({heizkreis} m³/h)."
+    },
+    "monitor_restore_pending": {
+      "title": "Restore pending",
+      "description": "Check the DHW target on the controller, portal connection and write access."
+    },
+    "monitor_frozen": {
+      "title": "Unchanged readings",
+      "description": "Check updates and compare the compressor frequency with the power meter."
+    },
+    "monitor_power_mismatch": {
+      "title": "Power mismatch",
+      "description": "Check for auxiliary loads and outdated compressor readings."
+    },
+    "monitor_low_spread": {
+      "title": "Low temperature difference",
+      "description": "Compare flow and return sensors and check for a recent mode change."
     }
   },
   "entity": {
@@ -580,7 +664,68 @@
         }
       },
       "volumenstrom_kalibriert": {
-        "name": "Measured flow rate"
+        "name": "Estimated flow from DHW cycles"
+      },
+      "anlagenstatus": {
+        "name": "System status",
+        "state": {
+          "ok": "Normal",
+          "missing": "Missing data",
+          "meter_missing": "Heat meter missing",
+          "cycling": "Cycling",
+          "no_flow": "No flow",
+          "power_mismatch": "Power mismatch",
+          "low_spread": "Low temperature difference",
+          "long_dhw": "Long DHW cycle",
+          "long_defrost": "Long defrost",
+          "frozen": "Unchanged readings",
+          "flow_fallback": "Fallback flow",
+          "cloud_fallback": "Cloud fallback",
+          "price_missing": "Tariff missing",
+          "restore_pending": "Restore pending",
+          "frequent_defrost": "Frequent defrosts",
+          "efficiency_drop": "Efficiency drop",
+          "target_missed": "DHW target missed"
+        }
+      },
+      "messwertalter": {
+        "name": "Time since data changed"
+      },
+      "abtauungen_heute": {
+        "name": "Defrosts today"
+      },
+      "abtaudauer": {
+        "name": "Defrost duration"
+      },
+      "abtauenergie": {
+        "name": "Defrost heat loss"
+      },
+      "abtaustrom": {
+        "name": "Defrost electricity"
+      },
+      "waerme_netto": {
+        "name": "Net heat"
+      },
+      "arbeitszahl_netto": {
+        "name": "Net performance factor"
+      },
+      "heizvergleich": {
+        "name": "Weather-adjusted power change"
+      },
+      "stromkosten": {
+        "name": "Electricity cost"
+      },
+      "waermepreis": {
+        "name": "Cost per kWh of heat"
+      },
+      "ladefenster": {
+        "name": "DHW opportunity",
+        "state": {
+          "solar": "PV surplus",
+          "cheap": "Low price",
+          "regular": "Regular",
+          "no_data": "No data"
+        }
       }
     },
     "switch": {
@@ -788,6 +933,21 @@
         "eintrag": {
           "name": "Unit",
           "description": "Only needed if several units are set up."
+        }
+      }
+    },
+    "warmwasser_temporaer": {
+      "name": "Temporary DHW target",
+      "description": "Restore only if the setpoint still matches.",
+      "fields": {
+        "eintrag": {
+          "name": "Entry"
+        },
+        "temperatur": {
+          "name": "Temperature"
+        },
+        "minuten": {
+          "name": "Minutes"
         }
       }
     }

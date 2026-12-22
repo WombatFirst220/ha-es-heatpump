@@ -27,6 +27,7 @@ from homeassistant.helpers.selector import (
 )
 from homeassistant.helpers.update_coordinator import UpdateFailed
 
+from .sources import INPUTS, LOCAL, REQUIRED, local_data
 from .flow import nennvolumenstroeme
 from .kalibrierung import KALIBRIERUNG_OPTIONEN
 from .const import (
@@ -185,7 +186,7 @@ def _async_benutzer_umziehen(hass, eintrag, alt: str, neu: str) -> None:
 
 
 async def _async_pruefe_zugang(
-    hass, benutzer: str, passwort: str, base_url: str
+    hass, benutzer: str, passwort: str, base_url: str, device=None, choices=None
 ) -> str | None:
     """Prueft Zugangsdaten gegen das Portal; liefert den Fehlerschluessel.
 
@@ -203,7 +204,11 @@ async def _async_pruefe_zugang(
             scan_interval=DEFAULT_SCAN_INTERVAL,
             session=session,
         )
+        coordinator.device_key = device
+        coordinator.allow_selection = choices is not None
         await coordinator.async_validate_credentials()
+        if choices is not None:
+            choices.extend(coordinator.devices)
     except ConfigEntryAuthFailed:
         return "invalid_auth"
     except UpdateFailed:
@@ -222,20 +227,75 @@ class ESHeatpumpConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     VERSION = 2
 
-    async def async_step_user(
+    async def async_step_user(self, user_input=None):
+        return self.async_show_menu(step_id="user", menu_options=["cloud", "local"])
+
+    async def async_step_local(self, user_input=None):
+        errors = {}
+        if user_input is not None:
+            try:
+                local_data(self.hass.states.get, user_input)
+            except (TypeError, ValueError):
+                errors["base"] = "invalid_local"
+            else:
+                uid = "local_" + user_input["local_par4"]
+                await self.async_set_unique_id(uid)
+                self._abort_if_unique_id_configured()
+                return self.async_create_entry(
+                    title=f"ES Heatpump ({uid})",
+                    data={**user_input, CONF_USERNAME: uid, CONF_PASSWORD: "",
+                          "source_mode": "local", "local_only": True},
+                )
+        schema = {
+            (vol.Required if p in REQUIRED else vol.Optional)("local_" + p):
+                EntitySelector(EntitySelectorConfig(domain="sensor")) for p in LOCAL
+        }
+        schema[vol.Required(CONF_FLOW_RATE)] = _flow_rate_selector()
+        schema[vol.Required(CONF_FLOW_RATE_DHW)] = _flow_rate_selector()
+        return self.async_show_form(step_id="local", data_schema=vol.Schema(schema), errors=errors)
+
+    async def async_step_device(self, user_input=None):
+        if user_input is None:
+            return self.async_show_form(step_id="device", data_schema=vol.Schema({
+                vol.Required("device_key"): vol.In(self._choices)
+            }))
+        key = user_input["device_key"]
+        data = self._pending
+        existing = getattr(self, "_binding", None)
+        for other in self.hass.config_entries.async_entries(DOMAIN):
+            if other is existing:
+                continue
+            if (other.data.get("device_key") == key or
+                    (not other.data.get("device_key") and
+                     other.data[CONF_USERNAME].lower() == data[CONF_USERNAME].lower())):
+                return self.async_abort(reason="already_configured")
+        if existing:
+            self._bound_key = key
+            return self._reconfigure_abschliessen(
+                existing, data[CONF_USERNAME], data[CONF_PASSWORD], data[CONF_BASE_URL]
+            )
+        uid = "device_" + key
+        await self.async_set_unique_id(uid)
+        self._abort_if_unique_id_configured()
+        return self.async_create_entry(
+            title=f"ES Heatpump ({key})",
+            data={**data, "device_key": key, "entity_namespace": uid},
+        )
+
+    async def async_step_cloud(
         self, user_input: dict[str, Any] | None = None
     ) -> config_entries.FlowResult:
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            await self.async_set_unique_id(user_input[CONF_USERNAME].lower())
-            self._abort_if_unique_id_configured()
+            self._choices = []
 
             fehler = await _async_pruefe_zugang(
                 self.hass,
                 user_input[CONF_USERNAME],
                 user_input[CONF_PASSWORD],
                 user_input.get(CONF_BASE_URL, DEFAULT_BASE_URL),
+                choices=self._choices,
             )
             if fehler:
                 errors["base"] = fehler
@@ -245,10 +305,8 @@ class ESHeatpumpConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 user_input.update(nennvolumenstroeme(
                     user_input.get(CONF_MODEL), user_input, nur_standardwerte=True,
                 ))
-                return self.async_create_entry(
-                    title=f"ES Heatpump ({user_input[CONF_USERNAME]})",
-                    data=user_input,
-                )
+                self._pending = user_input
+                return await self.async_step_device()
 
         schema = vol.Schema(
             {
@@ -286,7 +344,7 @@ class ESHeatpumpConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         )
 
         return self.async_show_form(
-            step_id="user",
+            step_id="cloud",
             data_schema=schema,
             errors=errors,
         )
@@ -327,8 +385,10 @@ class ESHeatpumpConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             basis = eintrag.options.get(
                 CONF_BASE_URL, eintrag.data.get(CONF_BASE_URL, DEFAULT_BASE_URL)
             ) or DEFAULT_BASE_URL
+            self._choices = []
             fehler = await _async_pruefe_zugang(
-                self.hass, benutzer, user_input[CONF_PASSWORD], basis
+                self.hass, benutzer, user_input[CONF_PASSWORD], basis,
+                device=eintrag.data.get("device_key"), choices=self._choices,
             )
             if fehler:
                 errors["base"] = fehler
@@ -380,6 +440,8 @@ class ESHeatpumpConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if eintrag is None:  # pragma: no cover - Eintrag inzwischen geloescht
             return self.async_abort(reason="reconfigure_successful")
 
+        if eintrag.data.get("local_only"):
+            return self.async_abort(reason="local_options")
         alt_benutzer = eintrag.data[CONF_USERNAME]
         alt_basis = eintrag.options.get(
             CONF_BASE_URL, eintrag.data.get(CONF_BASE_URL, DEFAULT_BASE_URL)
@@ -391,17 +453,23 @@ class ESHeatpumpConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             neue_uid = benutzer.lower()
 
             # Benutzer darf nur wechseln, wenn kein anderer Eintrag ihn hat
-            if neue_uid != (eintrag.unique_id or alt_benutzer.lower()):
+            if not eintrag.data.get('entity_namespace') and neue_uid != (eintrag.unique_id or alt_benutzer.lower()):
                 for anderer in self.hass.config_entries.async_entries(DOMAIN):
                     if anderer.entry_id != eintrag.entry_id and anderer.unique_id == neue_uid:
                         return self.async_abort(reason="benutzer_bereits_eingerichtet")
 
+            self._choices = []
             fehler = await _async_pruefe_zugang(
-                self.hass, benutzer, user_input[CONF_PASSWORD], basis
+                self.hass, benutzer, user_input[CONF_PASSWORD], basis,
+                device=eintrag.data.get("device_key"), choices=self._choices,
             )
             if fehler:
                 errors["base"] = fehler
             else:
+                if not eintrag.data.get("device_key"):
+                    self._pending = user_input
+                    self._binding = eintrag
+                    return await self.async_step_device()
                 return self._reconfigure_abschliessen(
                     eintrag, benutzer, user_input[CONF_PASSWORD], basis
                 )
@@ -429,7 +497,7 @@ class ESHeatpumpConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     ) -> config_entries.FlowResult:
         """Register umschreiben, Eintrag aktualisieren, neu laden."""
         alt_benutzer = eintrag.data[CONF_USERNAME]
-        if benutzer != alt_benutzer:
+        if benutzer != alt_benutzer and not eintrag.data.get("entity_namespace"):
             _async_benutzer_umziehen(self.hass, eintrag, alt_benutzer, benutzer)
 
         daten = {
@@ -445,7 +513,9 @@ class ESHeatpumpConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if CONF_BASE_URL in optionen:
             optionen[CONF_BASE_URL] = basis
         titel = neuer_titel(eintrag.title, alt_benutzer, benutzer)
-        uid = benutzer.lower()
+        uid = eintrag.unique_id if daten.get("entity_namespace") else benutzer.lower()
+        if getattr(self, "_bound_key", None):
+            daten["device_key"] = self._bound_key
 
         geaendert = (
             daten != dict(eintrag.data)
@@ -498,7 +568,7 @@ OPTION_SECTIONS: list[tuple[str, bool]] = [
     (SEC_VERBINDUNG, True),
 ]
 
-_ENTITY_KEYS = (CONF_POWER_ENTITY, CONF_ENERGY_ENTITY, CONF_MODE_SOURCE, CONF_FLOW_ENTITY)
+_ENTITY_KEYS = (CONF_POWER_ENTITY, CONF_ENERGY_ENTITY, CONF_MODE_SOURCE, CONF_FLOW_ENTITY, *INPUTS)
 
 
 def _flatten(user_input: dict[str, Any]) -> dict[str, Any]:
@@ -527,6 +597,12 @@ class ESHeatpumpOptionsFlow(config_entries.OptionsFlow):
     ) -> config_entries.FlowResult:
         if user_input is not None:
             user_input = _flatten(user_input)
+            if user_input.get("source_mode") in ("local", "hybrid"):
+                if not all(user_input.get("local_" + p) for p in REQUIRED):
+                    return self.async_show_form(step_id="init", data_schema=self._schema(),
+                                                errors={"base": "invalid_local"})
+                if user_input["source_mode"] == "local":
+                    user_input[CONF_ENABLE_WRITES] = False
 
             # Leere Entity-Felder AUSDRUECKLICH als "" ablegen, nicht verwerfen.
             # Wuerde der Schluessel fehlen, faende `opts.get(key, data.get(key))`
@@ -624,6 +700,26 @@ class ESHeatpumpOptionsFlow(config_entries.OptionsFlow):
             },
         }
 
+        modes = ["local"] if w("local_only") else ["cloud", "hybrid", "local"]
+        if w("local_only"):
+            felder[SEC_ZUGRIFF].clear()
+            felder[SEC_VERBINDUNG] = {k:v for k,v in felder[SEC_VERBINDUNG].items()
+                                      if str(k) != CONF_BASE_URL}
+        felder[SEC_VERBINDUNG].update({
+            vol.Required("source_mode", default=w("source_mode", "cloud")): vol.In(modes),
+            vol.Optional("local_max_age", default=w("local_max_age", 300)):
+                vol.All(vol.Coerce(int), vol.Range(min=10, max=3600)),
+            **dict(entity(key) for key in INPUTS if key.startswith("local_")),
+        })
+        felder[SEC_MESSUNG].update({
+            **dict(entity(key) for key in INPUTS if not key.startswith("local_")),
+            vol.Optional("circuit_l", default=w("circuit_l", 0)):
+                vol.All(vol.Coerce(float), vol.Range(min=0, max=200)),
+            vol.Optional("reference_price", default=w("reference_price", 0.30)):
+                vol.All(vol.Coerce(float), vol.Range(min=0, max=10)),
+            vol.Optional("pv_threshold", default=w("pv_threshold", 2000)):
+                vol.All(vol.Coerce(int), vol.Range(min=1, max=100000)),
+        })
         if section is None:  # HA vor 2024.7: flach wie bisher
             flach: dict = {}
             for teil in felder.values():
@@ -632,5 +728,5 @@ class ESHeatpumpOptionsFlow(config_entries.OptionsFlow):
 
         return vol.Schema({
             vol.Required(name): section(vol.Schema(felder[name]), {"collapsed": zu})
-            for name, zu in OPTION_SECTIONS
+            for name, zu in OPTION_SECTIONS if felder[name]
         })
