@@ -32,6 +32,7 @@ class Monitor:
         self.changed = 0
         self.forecast = None
         self.next_weather = 0
+        self.correction = None
 
     async def load(self):
         self.model = Performance(await self.store.async_load())
@@ -326,6 +327,7 @@ class Monitor:
 
 
 class Metric(SensorEntity):
+    _unrecorded_attributes = frozenset({'historie'})
     _attr_has_entity_name = True
     _attr_should_poll = False
 
@@ -360,4 +362,7 @@ class Metric(SensorEntity):
 
     @property
     def extra_state_attributes(self):
-        return self.monitor.attributes.get(self.slug)
+        attrs = self.monitor.attributes.get(self.slug)
+        if self.slug == "anlagenstatus" and self.monitor.correction and self.monitor.correction.report:
+            return {**(attrs or {}), "historie": self.monitor.correction.report}
+        return attrs

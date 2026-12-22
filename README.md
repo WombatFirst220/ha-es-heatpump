@@ -3,7 +3,7 @@
 [![HACS](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz)
 [![HA Version](https://img.shields.io/badge/HA-2024.2%2B-blue.svg)](https://www.home-assistant.io)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-5.0.0-green.svg)](https://github.com/WombatFirst220/ha-es-heatpump/releases)
+[![Version](https://img.shields.io/badge/Version-5.1.0-green.svg)](https://github.com/WombatFirst220/ha-es-heatpump/releases)
 
 > 🇩🇪 [Deutsch](#-deutsch) · 🇬🇧 [English](#-english) · 📋 [Changelog](#-changelog)
 >
@@ -25,7 +25,7 @@
 
 ## 🇩🇪 Deutsch
 
-**Version 5.0.0** · [Einrichtung, Messwerte, Diagnose und Rückkehr zu 4.x](docs/V5.md) · [Technik und Testprotokoll](docs/V5-TECHNIK.md)
+**Version 5.1.0** · [Neue Bilanz und optionale Historienkorrektur](docs/V5.1.md) · [Einrichtung, Messwerte, Diagnose und Rückkehr zu 4.x](docs/V5.md) · [Technik und Testprotokoll](docs/V5-TECHNIK.md)
 
 Bestehende Einträge starten weiterhin mit dem Portal. Bei mehreren Geräten im selben Konto bitte **Neu konfigurieren** und die passende Kennung wählen. Neue Einträge können auch ausschließlich lokale Home-Assistant-Sensoren verwenden. Im Hybridbetrieb haben die lokalen Messwerte Vorrang. Die folgenden Portalabschnitte beschreiben den Cloudbetrieb. Die neue Ansicht **Bilanz** ergänzt die Auswertung um Abtauverluste, Nettoarbeitszahl, Heizkurvenvergleich und Kosten.
 
@@ -869,7 +869,7 @@ Die Konfigurationssicherungen der Integration enthalten nur die Portal-Parameter
 <a id="english"></a>
 ## 🇬🇧 English
 
-**5.0.0** · [Setup and migration](docs/V5.md#english-quick-start) · [Technical notes and tests](docs/V5-TECHNIK.md)
+**5.1.0** · [Corrected consumption](docs/V5.1.md#english-summary) · [Setup and migration](docs/V5.md#english-quick-start) · [Technical notes and tests](docs/V5-TECHNIK.md)
 
 Existing entries keep cloud polling. Reconfigure accounts with multiple devices to bind the correct unit. New entries can use local HA sensors alone. Hybrid mode prefers local readings and uses the portal for fallback and settings. The new balance view adds estimated defrost losses, net performance, matched outdoor-temperature comparisons and costs.
 
@@ -1262,6 +1262,12 @@ verschwinden ohne Neustart.
 
 Wem die Historie dieser drei Werte egal ist, der kann im Dialog auch einfach
 löschen. Beim Hochdruck hingen hier 187 Tage daran.
+
+### 5.1.0 — 22.12.2026
+
+- Separate Stundenstatistik für einen falsch gerichteten Messkanal mit Vorschau und Rückprüfung, ab HA 2025.10.
+- Kompakte Leistungsübersicht, Monats- und Jahresvergleich, größere Tasten, tabellarische Diagrammdaten und eigene Optionen für Tarife, Wetter und PV.
+- [Einrichtung, Grenzen und Rückweg](docs/V5.1.md).
 
 ### 5.0.0 — 22.12.2026
 

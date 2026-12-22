@@ -127,7 +127,7 @@
         },
         "data_description": {
           "model": "Die Auswahl setzt den Nennvolumenstrom aus dem Datenblatt.",
-          "flow_rate": "Thermische Leistung und COP werden daraus berechnet. Ein COP unter 1 heißt: Wert zu niedrig.",
+          "flow_rate": "Nennwert in m³/h. Bei unplausiblem COP auch Strommessung und Temperaturfühler prüfen.",
           "flow_calibration": "Nutzt den aus Warmwasser-Ladungen gemessenen Volumenstrom statt der Konstanten, sobald 3 gültige Ladungen vorliegen. „Nur Warmwasser“ ist die sichere Wahl; „beide“ setzt voraus, dass die Umwälzpumpe beim Heizen gleich schnell läuft.",
           "dhw_tank_volume_l": "Liter des Brauchwasserspeichers (nicht des Puffers). 0 = keine Kalibrierung. Jede Warmwasser-Ladung wird ausgewertet: Temperaturanstieg im Speicher gegen die Spreizung.",
           "power_entity": "Elektrische Leistung der Wärmepumpe, z. B. Shelly. Nötig für den COP.",
@@ -140,7 +140,10 @@
           "enable_writes": "Standardmäßig aus. Nötig für die Einstellungs-Entities, das Wiederherstellen und „Parameter setzen“.",
           "settings_interval": "Einstellungen ändern sich selten, 900 genügt.",
           "backup_interval_h": "Eine Änderung wird immer sofort gesichert, dies ist nur der Leerlauftakt.",
-          "backup_keep": "0 = unbegrenzt. Sicherungen vor einem Schreibzugriff oder einer Wiederherstellung werden nie gelöscht."
+          "backup_keep": "0 = unbegrenzt. Sicherungen vor einem Schreibzugriff oder einer Wiederherstellung werden nie gelöscht.",
+          "fixed_price": "Beispiel für 26,13 ct/kWh ist 0,2613. Ein Preissensor hat Vorrang.",
+          "pv_surplus": "Netzeinspeisung in Watt, positiv bei Überschuss. Die gesamte PV-Leistung ist ungeeignet.",
+          "weather_entity": "Liefert Luftfeuchte und stündliche Temperaturprognose. Einzelne Sensoren haben Vorrang."
         },
         "sections": {
           "messung": {
@@ -157,19 +160,11 @@
               "dhw_margin_k": "Schwelle Brauchwasser-Erkennung",
               "mode_source_entity": "Betriebsart-Quelle",
               "heat_meter": "Brutto-Wärmemengenzähler (kWh)",
-              "price_sensor": "Strompreis (EUR/kWh)",
-              "pv_surplus": "PV-Überschuss (W)",
-              "humidity_sensor": "Außenluftfeuchte (%)",
-              "forecast_sensor": "Temperaturprognose (°C)",
-              "circuit_l": "Wirksames Kreisvolumen (l)",
-              "reference_price": "Referenztarif (EUR/kWh)",
-              "pv_threshold": "PV-Schwelle (W)",
-              "fixed_price": "Festpreis ohne Preissensor (EUR/kWh)",
-              "weather_entity": "Wetter für Feuchte und Stundenprognose"
+              "circuit_l": "Wirksames Kreisvolumen (l)"
             },
             "data_description": {
               "model": "Die Auswahl setzt den Nennvolumenstrom aus dem Datenblatt.",
-              "flow_rate": "Thermische Leistung und COP werden daraus berechnet. Ein COP unter 1 heißt: Wert zu niedrig.",
+              "flow_rate": "Nennwert in m³/h. Bei unplausiblem COP auch Strommessung und Temperaturfühler prüfen.",
               "flow_calibration": "Nutzt den aus Warmwasser-Ladungen gemessenen Volumenstrom statt der Konstanten, sobald 3 gültige Ladungen vorliegen. „Nur Warmwasser“ ist die sichere Wahl; „beide“ setzt voraus, dass die Umwälzpumpe beim Heizen gleich schnell läuft.",
               "dhw_tank_volume_l": "Liter des Brauchwasserspeichers (nicht des Puffers). 0 = keine Kalibrierung. Jede Warmwasser-Ladung wird ausgewertet: Temperaturanstieg im Speicher gegen die Spreizung.",
               "power_entity": "Elektrische Leistung der Wärmepumpe, z. B. Shelly. Nötig für den COP.",
@@ -179,6 +174,24 @@
               "mode_source_entity": "Seit v2.4.0 nicht mehr nötig, die Anlage meldet die Betriebsart selbst."
             },
             "description": "Grundlage für thermische Leistung und COP."
+          },
+          "tarif": {
+            "name": "Stromtarif, PV und Wetter",
+            "data": {
+              "price_sensor": "Strompreis (EUR/kWh)",
+              "fixed_price": "Festpreis ohne Preissensor (EUR/kWh)",
+              "reference_price": "Referenztarif (EUR/kWh)",
+              "pv_surplus": "PV-Überschuss (W)",
+              "pv_threshold": "PV-Schwelle (W)",
+              "weather_entity": "Wetter für Feuchte und Stundenprognose",
+              "humidity_sensor": "Außenluftfeuchte (%)",
+              "forecast_sensor": "Temperaturprognose (°C)"
+            },
+            "data_description": {
+              "fixed_price": "Beispiel für 26,13 ct/kWh ist 0,2613. Ein Preissensor hat Vorrang.",
+              "pv_surplus": "Netzeinspeisung in Watt, positiv bei Überschuss. Die gesamte PV-Leistung ist ungeeignet.",
+              "weather_entity": "Liefert Luftfeuchte und stündliche Temperaturprognose. Einzelne Sensoren haben Vorrang."
+            }
           },
           "dashboard": {
             "name": "Dashboard",
@@ -207,7 +220,7 @@
             }
           },
           "verbindung": {
-            "name": "Verbindung zum Portal",
+            "name": "Verbindung und lokale Sensoren",
             "data": {
               "base_url": "Portal-URL",
               "scan_interval": "Aktualisierungsintervall (Sekunden)",
@@ -242,6 +255,15 @@
         "aus": "Aus (nur Konstanten)",
         "warmwasser": "Nur Warmwasser",
         "beide": "Warmwasser und Heizen"
+      }
+    },
+    "history_mode": {
+      "options": {
+        "preview": "Vorschau",
+        "apply": "Statistik anlegen",
+        "status": "Status",
+        "pause": "Pausieren",
+        "resume": "Fortsetzen"
       }
     }
   },
@@ -952,6 +974,36 @@
         },
         "minuten": {
           "name": "Minuten"
+        }
+      }
+    },
+    "historie": {
+      "name": "Verbrauch rekonstruieren",
+      "description": "Nur für Administratoren. Erst die Vorschau prüfen, dann eine eigene Stundenstatistik anlegen. Zeiten als volle ISO-Stunden mit UTC-Offset eingeben. Der Preis dient der Kostenschätzung.",
+      "fields": {
+        "modus": {
+          "name": "Aktion"
+        },
+        "eintrag": {
+          "name": "Eintrags-ID"
+        },
+        "phase": {
+          "name": "Bisher negative Phasenleistung (W)"
+        },
+        "start": {
+          "name": "Erste Stunde"
+        },
+        "ende": {
+          "name": "Beginn der Umstellungsstunde"
+        },
+        "fehlmenge": {
+          "name": "Fehlender Bezug insgesamt"
+        },
+        "teilmenge": {
+          "name": "Davon in der Umstellungsstunde"
+        },
+        "preis": {
+          "name": "Vergleichspreis"
         }
       }
     }

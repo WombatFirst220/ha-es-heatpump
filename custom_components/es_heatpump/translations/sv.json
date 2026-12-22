@@ -127,7 +127,7 @@
         },
         "data_description": {
           "model": "Valet fyller i det nominella flödet från databladet.",
-          "flow_rate": "Termisk effekt och COP beräknas utifrån det. En COP under 1 betyder att värdet är för lågt.",
+          "flow_rate": "Nominellt flöde i m³/h. Kontrollera även elmätare och temperaturgivare vid oväntad COP.",
           "flow_calibration": "Använder flödet uppmätt från varmvattenladdningar i stället för konstanterna när 3 giltiga laddningar finns. \"Endast varmvatten\" är det säkra valet; \"båda\" förutsätter att cirkulationspumpen går lika fort vid uppvärmning.",
           "dhw_tank_volume_l": "Liter i varmvattenberedaren (inte bufferttanken). 0 = ingen kalibrering. Varje varmvattenladdning utvärderas: temperaturhöjning i beredaren mot fram-/returdifferensen.",
           "power_entity": "Värmepumpens elektriska effekt, t.ex. från en Shelly. Krävs för COP.",
@@ -140,7 +140,10 @@
           "enable_writes": "Av som standard. Krävs för inställningsentiteterna, återställningstjänsten och parameter_setzen.",
           "settings_interval": "Inställningar ändras sällan, 900 räcker gott.",
           "backup_interval_h": "En ändring säkerhetskopieras alltid direkt, detta är bara viloläget.",
-          "backup_keep": "0 = obegränsat. Säkerhetskopior tagna före en skrivning eller återställning raderas aldrig."
+          "backup_keep": "0 = obegränsat. Säkerhetskopior tagna före en skrivning eller återställning raderas aldrig.",
+          "fixed_price": "Ange EUR/kWh, t.ex. 0,2613. En prissensor har företräde.",
+          "pv_surplus": "Använd positiv nettoexport i watt.",
+          "weather_entity": "Luftfuktighet och timprognos. Separata sensorer har företräde."
         },
         "sections": {
           "messung": {
@@ -157,19 +160,11 @@
               "dhw_margin_k": "Tröskel för varmvatten",
               "mode_source_entity": "Källa för driftläge",
               "heat_meter": "Bruttovärme (kWh)",
-              "price_sensor": "Elpris (EUR/kWh)",
-              "pv_surplus": "Solöverskott (W)",
-              "humidity_sensor": "Luftfuktighet ute (%)",
-              "forecast_sensor": "Temperaturprognos (°C)",
-              "circuit_l": "Effektiv kretsvolym (l)",
-              "reference_price": "Referenspris (EUR/kWh)",
-              "pv_threshold": "Solgräns (W)",
-              "fixed_price": "Fast pris utan prissensor (EUR/kWh)",
-              "weather_entity": "Väder för fuktighet och timprognos"
+              "circuit_l": "Effektiv kretsvolym (l)"
             },
             "data_description": {
               "model": "Valet fyller i det nominella flödet från databladet.",
-              "flow_rate": "Termisk effekt och COP beräknas utifrån det. En COP under 1 betyder att värdet är för lågt.",
+              "flow_rate": "Nominellt flöde i m³/h. Kontrollera även elmätare och temperaturgivare vid oväntad COP.",
               "flow_calibration": "Använder flödet uppmätt från varmvattenladdningar i stället för konstanterna när 3 giltiga laddningar finns. \"Endast varmvatten\" är det säkra valet; \"båda\" förutsätter att cirkulationspumpen går lika fort vid uppvärmning.",
               "dhw_tank_volume_l": "Liter i varmvattenberedaren (inte bufferttanken). 0 = ingen kalibrering. Varje varmvattenladdning utvärderas: temperaturhöjning i beredaren mot fram-/returdifferensen.",
               "power_entity": "Värmepumpens elektriska effekt, t.ex. från en Shelly. Krävs för COP.",
@@ -179,6 +174,24 @@
               "mode_source_entity": "Behövs inte längre sedan v2.4.0, enheten rapporterar själv sitt läge."
             },
             "description": "Underlag för termisk effekt och COP."
+          },
+          "tarif": {
+            "name": "Elpris, sol och väder",
+            "data": {
+              "price_sensor": "Elpris (EUR/kWh)",
+              "fixed_price": "Fast pris utan prissensor (EUR/kWh)",
+              "reference_price": "Referenspris (EUR/kWh)",
+              "pv_surplus": "Solöverskott (W)",
+              "pv_threshold": "Solgräns (W)",
+              "weather_entity": "Väder för fuktighet och timprognos",
+              "humidity_sensor": "Luftfuktighet ute (%)",
+              "forecast_sensor": "Temperaturprognos (°C)"
+            },
+            "data_description": {
+              "fixed_price": "Ange EUR/kWh, t.ex. 0,2613. En prissensor har företräde.",
+              "pv_surplus": "Använd positiv nettoexport i watt.",
+              "weather_entity": "Luftfuktighet och timprognos. Separata sensorer har företräde."
+            }
           },
           "dashboard": {
             "name": "Instrumentpanel",
@@ -207,7 +220,7 @@
             }
           },
           "verbindung": {
-            "name": "Anslutning till portalen",
+            "name": "Anslutning och lokala sensorer",
             "data": {
               "base_url": "Portal-URL",
               "scan_interval": "Uppdateringsintervall (sekunder)",
@@ -242,6 +255,15 @@
         "aus": "Av (endast konstanter)",
         "warmwasser": "Endast varmvatten",
         "beide": "Varmvatten och uppvärmning"
+      }
+    },
+    "history_mode": {
+      "options": {
+        "preview": "Förhandsgranska",
+        "apply": "Skapa statistik",
+        "status": "Status",
+        "pause": "Pausa",
+        "resume": "Fortsätt"
       }
     }
   },
@@ -952,6 +974,36 @@
         },
         "minuten": {
           "name": "Minuter"
+        }
+      }
+    },
+    "historie": {
+      "name": "Återskapa förbrukning",
+      "description": "Endast administratörer. Förhandsgranska en separat timstatistik. Ange hela ISO-timmar med UTC-offset.",
+      "fields": {
+        "modus": {
+          "name": "Åtgärd"
+        },
+        "eintrag": {
+          "name": "Post-ID"
+        },
+        "phase": {
+          "name": "Tidigare negativ faseffekt (W)"
+        },
+        "start": {
+          "name": "Första timmen"
+        },
+        "ende": {
+          "name": "Omställningstimme"
+        },
+        "fehlmenge": {
+          "name": "Total saknad energi"
+        },
+        "teilmenge": {
+          "name": "Varav under omställningstimmen"
+        },
+        "preis": {
+          "name": "Referenspris"
         }
       }
     }

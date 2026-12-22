@@ -85,7 +85,8 @@ async def run():
         from homeassistant.helpers.template import Template
 
         view = performance_view(entry, entity_registry.async_get(hass))
-        assert len(view["cards"]) == 5
+        assert len(view["cards"]) == 6
+        assert entity_registry.async_get(hass).async_get(view["cards"][0]["entities"]["anlagenstatus"]).config_entry_id == entry.entry_id
         for card in view["cards"]:
             if card["type"] == "markdown":
                 assert Template(card["content"], hass).async_render()

@@ -96,7 +96,15 @@ async def async_install_dashboard(
         # The legacy pages use fixed entity IDs and could mix up devices.
         config["views"] = []
     for index, entry in enumerate(entries, 1):
-        config["views"].append(performance_view(entry, er.async_get(hass), index, multiple))
+        view = performance_view(entry, er.async_get(hass), index, multiple)
+        if not multiple and config["views"]:
+            overview = config["views"][0]
+            compact = {**view["cards"][0], "compact": True}
+            if overview.get("sections"):
+                overview["sections"][0]["cards"].insert(0, {**compact, "grid_options":{"columns":12,"rows":"auto"}})
+            elif overview.get("cards"):
+                overview["cards"].insert(0, compact)
+        config["views"].append(view)
     async_check_origami_theme(hass, design)
 
     # 2. Locate or create the dashboard index entry

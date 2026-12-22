@@ -556,6 +556,7 @@ class ESHeatpumpConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 # (data_description) unter dem Feld, nicht mehr in der Beschriftung.  Lange
 # Beschriftungen liefen in die Eingabefelder hinein.
 SEC_MESSUNG    = "messung"
+SEC_TARIF      = "tarif"
 SEC_DASHBOARD  = "dashboard"
 SEC_ZUGRIFF    = "zugriff"
 SEC_VERBINDUNG = "verbindung"
@@ -563,7 +564,8 @@ SEC_VERBINDUNG = "verbindung"
 # (Abschnitt, eingeklappt)
 OPTION_SECTIONS: list[tuple[str, bool]] = [
     (SEC_MESSUNG, False),
-    (SEC_DASHBOARD, False),
+    (SEC_TARIF, True),
+    (SEC_DASHBOARD, True),
     (SEC_ZUGRIFF, True),
     (SEC_VERBINDUNG, True),
 ]
@@ -724,6 +726,13 @@ class ESHeatpumpOptionsFlow(config_entries.OptionsFlow):
             vol.Optional("pv_threshold", default=w("pv_threshold", 2000)):
                 vol.All(vol.Coerce(int), vol.Range(min=1, max=100000)),
         })
+        # Move the existing fields without changing the saved, flat options.
+        tariff = ("price_sensor", "fixed_price", "reference_price", "pv_surplus",
+                  "pv_threshold", "weather_entity", "humidity_sensor", "forecast_sensor")
+        felder[SEC_TARIF] = {}
+        for name in tariff:
+            key = next(k for k in felder[SEC_MESSUNG] if str(k) == name)
+            felder[SEC_TARIF][key] = felder[SEC_MESSUNG].pop(key)
         if section is None:  # HA vor 2024.7: flach wie bisher
             flach: dict = {}
             for teil in felder.values():

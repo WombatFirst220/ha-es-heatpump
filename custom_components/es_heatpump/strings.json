@@ -127,7 +127,7 @@
         },
         "data_description": {
           "model": "Selecting it fills in the datasheet nominal flow rate.",
-          "flow_rate": "Thermal output and COP are calculated from it. A COP below 1 means the value is too low.",
+          "flow_rate": "Nominal flow in m³/h. For unexpected COP readings also check the electricity meter and temperature probes.",
           "flow_calibration": "Uses the flow rate measured from DHW charges instead of the constants once 3 valid charges exist. \"DHW only\" is the safe choice; \"both\" assumes the circulation pump runs at the same speed for heating.",
           "dhw_tank_volume_l": "Litres of the domestic hot water tank (not the buffer). 0 = no calibration. Every DHW charge is evaluated: tank temperature rise against flow/return spread.",
           "power_entity": "Electrical power of the heat pump, e.g. a Shelly. Required for the COP.",
@@ -140,7 +140,10 @@
           "enable_writes": "Off by default. Required for the settings entities, the restore service and parameter_setzen.",
           "settings_interval": "Settings change rarely, 900 is plenty.",
           "backup_interval_h": "A change is always backed up immediately, this is only the idle heartbeat.",
-          "backup_keep": "0 = unlimited. Backups taken before a write or a restore are never deleted."
+          "backup_keep": "0 = unlimited. Backups taken before a write or a restore are never deleted.",
+          "fixed_price": "Enter 0.2613 for 26.13 cents/kWh. A price sensor takes priority.",
+          "pv_surplus": "Use positive net export in watts. Total PV generation includes household consumption.",
+          "weather_entity": "Provides humidity and hourly temperature forecasts. Individual sensors take priority."
         },
         "sections": {
           "messung": {
@@ -157,19 +160,11 @@
               "dhw_margin_k": "DHW detection threshold",
               "mode_source_entity": "Operating-mode source",
               "heat_meter": "Gross heat meter (kWh)",
-              "price_sensor": "Tariff (EUR/kWh)",
-              "pv_surplus": "PV surplus (W)",
-              "humidity_sensor": "Outdoor humidity (%)",
-              "forecast_sensor": "Outdoor forecast (°C)",
-              "circuit_l": "Effective circuit volume (l)",
-              "reference_price": "Reference tariff (EUR/kWh)",
-              "pv_threshold": "PV threshold (W)",
-              "fixed_price": "Fixed price without price sensor (EUR/kWh)",
-              "weather_entity": "Weather for humidity and hourly forecast"
+              "circuit_l": "Effective circuit volume (l)"
             },
             "data_description": {
               "model": "Selecting it fills in the datasheet nominal flow rate.",
-              "flow_rate": "Thermal output and COP are calculated from it. A COP below 1 means the value is too low.",
+              "flow_rate": "Nominal flow in m³/h. For unexpected COP readings also check the electricity meter and temperature probes.",
               "flow_calibration": "Uses the flow rate measured from DHW charges instead of the constants once 3 valid charges exist. \"DHW only\" is the safe choice; \"both\" assumes the circulation pump runs at the same speed for heating.",
               "dhw_tank_volume_l": "Litres of the domestic hot water tank (not the buffer). 0 = no calibration. Every DHW charge is evaluated: tank temperature rise against flow/return spread.",
               "power_entity": "Electrical power of the heat pump, e.g. a Shelly. Required for the COP.",
@@ -179,6 +174,24 @@
               "mode_source_entity": "No longer needed since v2.4.0, the unit reports its mode itself."
             },
             "description": "Basis for thermal output and COP."
+          },
+          "tarif": {
+            "name": "Tariff, solar and weather",
+            "data": {
+              "price_sensor": "Tariff (EUR/kWh)",
+              "fixed_price": "Fixed price without price sensor (EUR/kWh)",
+              "reference_price": "Reference tariff (EUR/kWh)",
+              "pv_surplus": "PV surplus (W)",
+              "pv_threshold": "PV threshold (W)",
+              "weather_entity": "Weather for humidity and hourly forecast",
+              "humidity_sensor": "Outdoor humidity (%)",
+              "forecast_sensor": "Outdoor forecast (°C)"
+            },
+            "data_description": {
+              "fixed_price": "Enter 0.2613 for 26.13 cents/kWh. A price sensor takes priority.",
+              "pv_surplus": "Use positive net export in watts. Total PV generation includes household consumption.",
+              "weather_entity": "Provides humidity and hourly temperature forecasts. Individual sensors take priority."
+            }
           },
           "dashboard": {
             "name": "Dashboard",
@@ -207,7 +220,7 @@
             }
           },
           "verbindung": {
-            "name": "Portal connection",
+            "name": "Connection and local sensors",
             "data": {
               "base_url": "Portal URL",
               "scan_interval": "Update interval (seconds)",
@@ -242,6 +255,15 @@
         "aus": "Off (constants only)",
         "warmwasser": "DHW only",
         "beide": "DHW and heating"
+      }
+    },
+    "history_mode": {
+      "options": {
+        "preview": "Preview",
+        "apply": "Create statistic",
+        "status": "Status",
+        "pause": "Pause",
+        "resume": "Resume"
       }
     }
   },
@@ -952,6 +974,36 @@
         },
         "minuten": {
           "name": "Minutes"
+        }
+      }
+    },
+    "historie": {
+      "name": "Reconstruct consumption",
+      "description": "Admin only. Preview the missing import before creating a separate hourly statistic. Use full ISO hours including UTC offset. The price is a flat estimate.",
+      "fields": {
+        "modus": {
+          "name": "Action"
+        },
+        "eintrag": {
+          "name": "Entry ID"
+        },
+        "phase": {
+          "name": "Previously negative phase power (W)"
+        },
+        "start": {
+          "name": "First hour"
+        },
+        "ende": {
+          "name": "Start of the correction hour"
+        },
+        "fehlmenge": {
+          "name": "Total missing consumption"
+        },
+        "teilmenge": {
+          "name": "Included share of correction hour"
+        },
+        "preis": {
+          "name": "Reference price"
         }
       }
     }

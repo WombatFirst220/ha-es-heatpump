@@ -175,7 +175,7 @@ def test_einstellungsabschnitte_vollstaendig_und_eindeutig():
     import re
     quelle = (_ROOT / "config_flow.py").read_text(encoding="utf-8")
     abschnitte = re.findall(r'^SEC_\w+\s*=\s*"(\w+)"', quelle, re.M)
-    assert abschnitte == ["messung", "dashboard", "zugriff", "verbindung"]
+    assert abschnitte == ["messung", "tarif", "dashboard", "zugriff", "verbindung"]
     for pfad in [_ROOT / "strings.json", *sorted((_ROOT / "translations").glob("*.json"))]:
         init = json.loads(pfad.read_text(encoding="utf-8"))["options"]["step"]["init"]
         sek = init["sections"]

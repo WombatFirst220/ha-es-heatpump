@@ -17,7 +17,11 @@ def performance_view(entry, registry, number=1, multiple=False):
         key = f"{DOMAIN}_{namespace}_{par}"
         if eid := registry.async_get_entity_id("sensor", DOMAIN, key):
             ids[meta["slug"]] = eid
-    cards = []
+    for name, key in (("el", "calc_elec_power"), ("heat", "calc_therm_leistung"), ("cop", "calc_cop")):
+        if eid := registry.async_get_entity_id("sensor", DOMAIN, f"{DOMAIN}_{namespace}_{key}"):
+            ids[name] = eid
+    cards = [{"type":"custom:es-heatpump-balance-card", "entities":ids, "entry_id":entry.entry_id}]
+
 
     def group(title, *keys):
         entities = [ids[k] for k in keys if k in ids]
@@ -32,7 +36,7 @@ def performance_view(entry, registry, number=1, multiple=False):
             )
 
     group(
-        "Betrieb",
+        "Temperaturen und Messwerte",
         "anlagenstatus",
         "messwertalter",
         "vorlauf_tuo",
@@ -51,7 +55,7 @@ def performance_view(entry, registry, number=1, multiple=False):
         "arbeitszahl_netto",
     )
     group(
-        "Strom und Warmwasser",
+        "Strom und Warmwasser ab V5",
         "ladefenster",
         "stromkosten",
         "waermepreis",

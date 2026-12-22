@@ -504,6 +504,16 @@ class EsHeatpumpAnalysisCard extends HTMLElement {
     this._onMove = this._onMove.bind(this);
     this._onLeave = this._onLeave.bind(this);
     this.shadowRoot.addEventListener("click", this._onClick);
+    this.shadowRoot.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        this._tip = this._tkTip = null;
+        this._updateTip(); this._updateTkTip();
+      }
+      if (e.target.closest?.(".marker") && ["Enter"," "].includes(e.key)) {
+        e.preventDefault();
+        this._openCompare(Number(e.target.closest(".marker").dataset.index));
+      }
+    });
     this.shadowRoot.addEventListener("pointermove", this._onMove);
     this.shadowRoot.addEventListener("pointerleave", this._onLeave, true);
   }
@@ -665,6 +675,12 @@ class EsHeatpumpAnalysisCard extends HTMLElement {
     for (const [k, wk] of Object.entries(WS_KEYS)) if (typeof ws[wk] === "string" && ws[wk]) fromWs[k] = ws[wk];
     const own = this._config?.entities && typeof this._config.entities === "object" ? this._config.entities : {};
     this._entities = { ...DEFAULT_ENTITIES, ...fromWs, ...own };
+    this._corrected = ws.corrected && !own.el && !own.meter ? ws.corrected : null;
+    if (this._corrected) {
+      this._entities.el = this._entities.meter = this._corrected;
+      // The missing consumption cannot be assigned to an operating mode.
+      for (const k of ["el_heat","el_dhw","el_standby","el_power"]) this._entities[k] = null;
+    }
   }
 
   _stats(start, end, ids, period, types = ["change", "mean"]) {
@@ -687,7 +703,7 @@ class EsHeatpumpAnalysisCard extends HTMLElement {
       this._wsCfg = (await this._hass.callWS(msg)) || null;
     } catch (e) {
       // Aeltere Integration ohne den Befehl: Standard-IDs
-      this._wsCfg = null;
+      this._wsCfg ??= null;
     }
     this._mergeEntities();
   }
@@ -746,7 +762,11 @@ class EsHeatpumpAnalysisCard extends HTMLElement {
     const token = ++this._token;
     if (!silent) { this._loading = true; this._error = null; this._render(); }
     try {
-      if (this._wsCfg === undefined) await this._loadAnalysisConfig();
+      if (this._wsCfg === undefined || silent) {
+        const previous = this._corrected;
+        await this._loadAnalysisConfig();
+        if (previous !== this._corrected) this._first = undefined;
+      }
       // Beginn der Quellen; solange die Zaehler noch keine Statistik haben,
       // bei jeder Aktualisierung neu (sie entsteht erst zur vollen Stunde)
       if (this._first === undefined || (silent && !(isNum(this._first.el) && isNum(this._first.th)))) await this._loadFirsts();
@@ -899,7 +919,7 @@ class EsHeatpumpAnalysisCard extends HTMLElement {
     const bars = starts.map((_, j) => {
       const b = {};
       const cov = (k, fk = k) => this._covers(fk, s0[j]) && C[k].cnt[j] > 0;
-      if (cov("el")) {
+      if (cov("el") && !this._corrected) {
         b.el = C.el.sum[j]; b.el_src = "counter"; b.cov_el = C.el.hrs[j];
         for (const k of ["el_heat", "el_dhw"]) if (C[k].cnt[j]) b[k] = C[k].sum[j];
       } else if (M && M.cnt[j]) {
@@ -1648,7 +1668,12 @@ class EsHeatpumpAnalysisCard extends HTMLElement {
   _render() {
     if (!this.shadowRoot) return;
     try {
+      const focus = this.shadowRoot.activeElement?.dataset;
       this.shadowRoot.innerHTML = `<style>${STYLE}</style><ha-card>${this._renderBody()}</ha-card>`;
+      if (focus?.action) {
+        [...this.shadowRoot.querySelectorAll("[data-action]")].find(node =>
+          Object.keys(focus).every(k => focus[k] === node.dataset[k]))?.focus({preventScroll:true});
+      }
       // Diagramm einmal auf die tatsaechliche Breite nachziehen (Text nicht verzerren)
       const cw = this.shadowRoot.querySelector(".chart")?.clientWidth || 0;
       if (cw >= 280 && this._geom && Math.abs(cw - this._geom.w) > 2 && !this._again) {
@@ -1670,8 +1695,8 @@ class EsHeatpumpAnalysisCard extends HTMLElement {
     const r = this._range();
     const isNow = new Date() >= r.start && new Date() < r.end;
     const canNext = r.view !== "all" && r.end <= new Date() ? true : false;
-    const tabs = VIEWS.map((v) => `<button class="tab ${v === this._view ? "on" : ""}" data-action="view" data-view="${v}">${esc(this._t(`view_${v}`))}</button>`).join("");
-    const nav = this._view === "all" ? `<span class="rlabel">${esc(this._rangeLabel(r))}</span>` : `
+    const tabs = VIEWS.map((v) => `<button class="tab ${v === this._view ? "on" : ""}" data-action="view" data-view="${v}" aria-pressed="${v === this._view}">${esc(this._t(`view_${v}`))}</button>`).join("");
+    const nav = this._view === "all" ? `<span class="rlabel" aria-live="polite">${esc(this._rangeLabel(r))}</span>` : `
       <button class="icon" data-action="prev" title="${esc(this._t("prev"))}" aria-label="${esc(this._t("prev"))}">‹</button>
       <span class="rlabel">${esc(this._rangeLabel(r))}</span>
       <button class="icon" data-action="next" ${canNext ? "" : "disabled"} title="${esc(this._t("next"))}" aria-label="${esc(this._t("next"))}">›</button>
@@ -1683,8 +1708,9 @@ class EsHeatpumpAnalysisCard extends HTMLElement {
     else main = this._renderMain();
     return `
       ${title || this._loading ? `<div class="head"><div class="title">${esc(title || "")}</div>${this._loading ? `<div class="spin" aria-label="${esc(this._t("loading"))}"></div>` : ""}</div>` : ""}
-      <div class="tabs" role="tablist">${tabs}</div>
+      <div class="tabs" role="group" aria-label="${this._lang === "de" ? "Zeitraum" : "Time range"}">${tabs}</div>
       <div class="nav">${nav}</div>
+      ${this._corrected ? `<div class="source">${this._lang==="de" ? "Korrigierter Strombezug · bis " : "Corrected consumption · until "}${esc(this._date(new Date(this._wsCfg.corrected_until), {day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}))}</div>` : ""}
       ${main}
       ${this._data && !this._error ? this._renderCycles() : ""}
       ${this._renderCompare()}
@@ -1718,7 +1744,7 @@ class EsHeatpumpAnalysisCard extends HTMLElement {
       }
       // "Noch keine Daten" nur, wenn wirklich keine Quelle Statistik hat
       notice = any ? this._t("no_data_range", { since: this._date(any, dateOpts) }) : this._t("no_data_yet");
-    } else if (curTot.historic) {
+    } else if (curTot.historic && !this._corrected) {
       const sources = this._srcList(curTot);
       notice = this._since
         ? this._t("history_note", { since: this._date(this._since, dateOpts), sources })
@@ -1737,7 +1763,10 @@ class EsHeatpumpAnalysisCard extends HTMLElement {
       ${this._renderLegend(bars)}
       <div class="chart">${this._renderChart(r, bars)}<div class="tip" hidden></div></div>
       ${bad ? `<div class="msg warn">${esc(bad)}</div>` : ""}
-      ${this._renderKpis(cur, prev, curTot, prevTot)}`;
+      ${this._renderKpis(cur, prev, curTot, prevTot)}
+      ${hasAny ? `<details class="dataRows"><summary>${this._lang==="de"?"Diagramm als Tabelle":"Chart data"}</summary>
+        <table><thead><tr><th>${this._lang==="de"?"Zeit":"Time"}</th><th>${esc(this._t("el"))} (kWh)</th><th>${esc(this._t("th"))} (kWh)</th><th>${esc(this._t("az"))}</th></tr></thead>
+        <tbody>${bars.map((b,i)=>`<tr><th scope="row">${esc(this._bucketLabel(r.view,r.buckets[i]))}</th><td>${this._num(b.el,2)}</td><td>${this._num(b.th,2)}</td><td>${this._num(ratio(b.az_th,b.az_el),2)}</td></tr>`).join("")}</tbody></table></details>`:""}`;
   }
 
   _renderLegend(bars = []) {
@@ -1773,6 +1802,7 @@ class EsHeatpumpAnalysisCard extends HTMLElement {
       const tot = isNum(b[k]) ? b[k] : 0;
       if (b[`${k}_src`] !== "counter") return [[tot, `c-${k}u`]];
       const h = isNum(b[`${k}_heat`]) ? b[`${k}_heat`] : 0, d = isNum(b[`${k}_dhw`]) ? b[`${k}_dhw`] : 0;
+      if (h < 0 || d < 0 || h + d > tot + 0.001) return [[tot, `c-${k}u`]];
       return [[h, `c-${k}h`], [d, `c-${k}d`], [Math.max(0, tot - h - d), `c-${k}r`]];
     };
     const parts = bars.map((b) => ({
@@ -1871,13 +1901,13 @@ class EsHeatpumpAnalysisCard extends HTMLElement {
       if (t < r.start.getTime() || t >= r.end.getTime()) return;
       const x = this._xOf(r, t);
       if (x === null) return;
-      s += `<g class="marker" data-marker="${idx}" data-action="change" data-index="${idx}" role="button" tabindex="0">
+      s += `<g class="marker" data-marker="${idx}" data-action="change" data-index="${idx}" role="button" tabindex="0" aria-label="${esc(this._lang==="de"?"Änderung anzeigen":"View change")} ${idx+1}">
         <line x1="${x}" x2="${x}" y1="${top}" y2="${top + ph}"/>
         <path d="M${x - 5} ${top - 9}h10l-5 7z"/>
         <rect class="mhit" x="${x - 7}" y="${top - 12}" width="14" height="${ph + 12}"/>
       </g>`;
     });
-    return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none" role="img" aria-label="${esc(this._t("title"))}">${s}</svg>`;
+    return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none" role="group" aria-label="${esc(this._t("title"))}">${s}</svg>`;
   }
 
   _xOf(r, t) {
@@ -2760,6 +2790,40 @@ path.tk-run { stroke: var(--esa-tk-run); } circle.tk-run { fill: var(--esa-tk-ru
   .kv { font-size: 16px; }
   .cmp { font-size: 12px; } .cmp td, .cmp th { padding: 4px 3px; }
 }
+:host{container-type:inline-size}
+ha-card{display:block;font-variant-numeric:tabular-nums;padding:16px;box-sizing:border-box}
+button{min-height:44px;min-width:44px}
+.icon{width:44px;height:44px;flex-shrink:0;background:var(--secondary-background-color)}
+.nav{flex-wrap:wrap}
+.tab.on{box-shadow:inset 0 -3px var(--primary-color);font-weight:650}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px}
+.kpi{padding:12px;border:1px solid var(--divider-color);border-radius:14px}
+.kpi.empty,.chip.off{opacity:1}
+.kv{font-size:clamp(17px,3cqi,23px);font-weight:600;white-space:normal;overflow-wrap:anywhere}
+.kg{font-size:12px;margin:12px 0 0}
+.kl,.kn,.foot,.delta,.ku{font-size:12px;white-space:normal;overflow-wrap:anywhere}
+.legend{gap:6px;justify-content:center}
+.chip{padding:6px 10px;border-radius:12px}
+.sub{width:100%;justify-content:center}
+.source{background:color-mix(in srgb,var(--primary-color) 9%,transparent);padding:10px 12px;border-radius:10px;text-align:center;margin:8px 0;font-size:13px}
+.dataRows{margin-top:12px;overflow-x:auto}
+.dataRows summary{cursor:pointer;line-height:44px;font-weight:500}
+.dataRows table{border-collapse:collapse;font-size:13px;width:100%;text-align:right}
+.dataRows th,.dataRows td{padding:8px 5px;border-bottom:1px solid var(--divider-color)}
+.dataRows th:first-child{text-align:left}
+@container(max-width:480px){
+  ha-card{padding:10px}
+  .tabs{gap:2px}
+  .tab{padding:4px;font-size:13px}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .kpi{padding:9px}
+  .legend{display:grid;grid-template-columns:1fr 1fr}
+  .sub{grid-column:1/-1}
+  .chart{overflow-x:auto}
+  .chart svg{min-width:280px}
+  .cmp{display:block;overflow:auto}
+}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
 `;
 
 if (!customElements.get("es-heatpump-analysis-card")) {
@@ -2774,3 +2838,114 @@ if (!customElements.get("es-heatpump-analysis-card")) {
   });
   console.info(`%c ES-HEATPUMP-ANALYSIS-CARD %c ${CARD_VERSION} `, "color:#fff;background:#ff5722;font-weight:600", "color:#ff5722");
 }
+
+/** A small live flow and a separate, explicitly labelled historical balance. */
+class EsBalance extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({mode:"open"});
+    this.shadowRoot.addEventListener("change", e => {
+      if (e.target.tagName === "SELECT") { this.period = e.target.value; this.history(); }
+    });
+    this.shadowRoot.addEventListener("click", e => {
+      const entityId = e.target.closest("button")?.dataset.id;
+      if (entityId) this.dispatchEvent(new CustomEvent("hass-more-info", {detail:{entityId}, bubbles:true, composed:true}));
+    });
+  }
+  setConfig(config) {
+    this.ids = config.entities || {};
+    this.compact = !!config.compact;
+    this.period = "total";
+    this.last = null;
+    this.draw();
+  }
+  getCardSize() { return this.compact ? 3 : 7; }
+  set hass(h) { this.h = h; this.draw(); }
+  draw() {
+    if (!this.ids || !this.h) return;
+    const h = this.h, state = k => h.states[this.ids[k]];
+    const status = state("anlagenstatus");
+    const lang = h.locale?.language || h.language || "en";
+    const attrs = status?.attributes || {};
+    const history = attrs.historie;
+    const live = ["el","heat","cop"].map(state);
+    const signature = JSON.stringify([lang, status?.state, attrs.quelle, history?.until, ...live.map(x=>[x?.state,x?.attributes.unit_of_measurement])]);
+    if (signature === this.last) return;
+    this.last = signature;
+    const de = this.de = lang.startsWith("de");
+    this.fmt = (n,d=1) => isNum(n) ? n.toLocaleString(lang,{minimumFractionDigits:d,maximumFractionDigits:d}) : "–";
+    const label = status && h.formatEntityState ? h.formatEntityState(status) : status?.state;
+    const source = ({cloud:"Portal",local:de?"Lokal":"Local",hybrid:"Hybrid"})[attrs.quelle] || "";
+    const tile = (key,title,icon,i) => {
+      const x = live[i], unit = x?.attributes.unit_of_measurement;
+      const n = x?.state ? Number(x.state) : NaN;
+      const kw = i !== 2 && unit === "W" && Math.abs(n)>=1000;
+      const value = this.fmt(kw?n/1000:n, kw || i===2 ? 2 : 0);
+      return `<button data-id="${esc(this.ids[key])}" ${x?"":"disabled"}>
+        <span><ha-icon icon="mdi:${icon}"></ha-icon>${title}</span>
+        <strong>${value}</strong> <small>${esc(kw?"kW":unit || "")}</small></button>`;
+    };
+    // Update live readings without replacing an open period selector.
+    if (!this.shadowRoot.firstChild) this.shadowRoot.innerHTML = `<style>
+      :host{display:block;--ink:var(--primary-text-color,#202f38);--muted:var(--secondary-text-color,#52616a)}
+      ha-card{display:block;padding:16px;color:var(--ink);container-type:inline-size}
+      header,.line{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+      h2{font-size:1.04rem;line-height:1.4;margin:0;font-weight:600}
+      .badge{font-size:.84rem;display:inline-flex;align-items:center;gap:6px;max-width:100%;overflow-wrap:anywhere}
+      .badge:before{content:"";width:9px;height:9px;border-radius:50%;background:var(--warning-color,#bf7200);flex:none}
+      .ok:before{background:var(--success-color,#16764c)}
+      .flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:14px}
+      button,select{font:inherit;color:inherit;min-height:44px;border:1px solid var(--divider-color,#8494a344);border-radius:12px;background:var(--card-background-color,#fff)}
+      button{cursor:pointer;padding:12px 4px;position:relative;--accent:#3686cb;background:color-mix(in srgb,var(--accent) 8%,transparent);border-color:color-mix(in srgb,var(--accent) 28%,transparent)}
+      button:nth-child(2){--accent:#158f86} button:last-child{--accent:#dc7032}
+      button:enabled:hover{background:color-mix(in srgb,var(--accent) 16%,transparent)}
+      button:focus-visible,select:focus-visible{outline:3px solid var(--primary-color,#1479bd);outline-offset:2px}
+      button span{display:flex;align-items:center;justify-content:center;gap:4px;margin-bottom:6px;font-size:.86rem}
+      ha-icon{--mdc-icon-size:18px;color:var(--accent)}
+      strong{font-size:clamp(1.05rem,5cqi,1.42rem);font-variant-numeric:tabular-nums;font-weight:600}
+      small,p{font-size:.83rem;color:var(--muted);line-height:1.5}
+      section{border-top:1px solid var(--divider-color,#8494a344);margin-top:16px;padding-top:14px}
+      section[hidden]{display:none}
+      select{padding:0 10px;max-width:100%;font-size:.9rem}
+      .line{margin:12px 0;align-items:baseline}
+      .stack{display:flex;height:9px;border-radius:8px;overflow:hidden;background:#4285bd}
+      .stack i{margin-left:auto;background:repeating-linear-gradient(120deg,#dd8b31 0 4px,#ffcc88 4px 6px)}
+      p{margin:8px 0 0}
+      @container(max-width:325px){ha-icon{display:none} button small{display:block} .flow{gap:4px}}
+    </style><ha-card><div id="live"></div><section hidden><header><h2></h2><select></select></header><div id="report" aria-live="polite"></div></section></ha-card>`;
+    const root=this.shadowRoot, active=root.activeElement?.dataset.id;
+    root.getElementById("live").innerHTML=`<header><h2>${de?"Leistung jetzt":"Power now"}</h2><span class="badge ${status?.state==="ok"?"ok":""}">${esc([source,label || (de?"Keine Daten":"No data")].filter(Boolean).join(" · "))}</span></header>
+      <div class="flow">${tile("el",de?"Strom":"Electricity","lightning-bolt",0)}${tile("cop","COP","gauge",2)}${tile("heat",de?"Wärme":"Heat","fire",1)}</div>`;
+    if(active) Array.from(root.querySelectorAll("button")).find(b=>b.dataset.id===active)?.focus({preventScroll:true});
+    const section=root.querySelector("section");
+    section.hidden=this.compact || !history?.periods;
+    this.report=history;
+    if (section.hidden) return;
+    const select=root.querySelector("select");
+    root.querySelector("section h2").textContent=de?"Korrigierter Bezug":"Corrected consumption";
+    select.setAttribute("aria-label",de?"Zeitraum":"Period");
+    const keys=Object.keys(history.periods).sort().reverse();
+    if(select.dataset.keys!==keys.join() || select.lang!==lang) {
+      select.lang=lang;
+      select.dataset.keys=keys.join();
+      select.replaceChildren(...keys.map(k=>new Option(k==="total"?(de?"Gesamt":"Total"):k.length===7?new Date(k+"-01T12:00:00").toLocaleDateString(lang,{month:"long",year:"numeric"}):k,k)));
+      select.value=this.period=keys.includes(this.period)?this.period:"total";
+    }
+    this.history();
+  }
+  history() {
+    const h=this.report, p=h?.periods?.[this.period];
+    if(!p) return;
+    const f=this.fmt,de=this.de;
+    const row=(name,val)=>`<div class="line"><span>${name}</span><b>${val}</b></div>`;
+    this.shadowRoot.getElementById("report").innerHTML=`<div class="line"><strong>${f(p.kwh)} kWh</strong><small>${f(p.hours,0)} h</small></div>
+      <div class="stack" aria-hidden="true"><i style="width:${p.kwh?100*p.extra/p.kwh:0}%"></i></div>
+      ${row(de?"Gemessen":"Measured",f(p.kwh-p.extra)+" kWh")}
+      ${row(de?"Rekonstruiert":"Reconstructed","+"+f(p.extra,2)+" kWh")}
+      ${p.eur==null?"":row((de?"Kosten bei ":"Cost at ")+f(h.price*100,2)+" ct/kWh",f(p.eur,2)+" €")}
+      ${row(de?"Arbeitszahl · brutto":"Performance factor",f(p.az,2))}
+      <p>${de?`${p.matched} von ${p.hours} Stunden mit Wärmedaten. Keine Hochrechnung. Nur gemeinsame Messstunden zählen für die Arbeitszahl.`:`${p.matched} of ${p.hours} hours with heat data. No extrapolation.`}</p>
+      <p>${de?"Daten bis":"Data until"} ${esc(new Date(h.until).toLocaleString(this.h.language || "en",{dateStyle:"medium",timeStyle:"short",timeZone:this.h.config?.time_zone}))}</p>`;
+  }
+}
+if(!customElements.get("es-heatpump-balance-card")) customElements.define("es-heatpump-balance-card",EsBalance);

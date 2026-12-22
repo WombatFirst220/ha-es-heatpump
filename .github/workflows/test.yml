@@ -24,6 +24,7 @@ jobs:
       - run: python -m pytest -q
       - if: matrix.python == '3.14'
         run: PYTHONPATH=. python tests/core_smoke.py
+      - run: PYTHONPATH=. python tests/recorder_smoke.py
       - run: node --check custom_components/es_heatpump/www/es-heatpump-analysis-card.js
   hacs:
     runs-on: ubuntu-latest

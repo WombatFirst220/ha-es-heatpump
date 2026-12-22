@@ -127,7 +127,7 @@
         },
         "data_description": {
           "model": "De keuze vult het nominale debiet uit het datablad in.",
-          "flow_rate": "Thermisch vermogen en COP worden hiermee berekend. Een COP onder 1 betekent dat de waarde te laag is.",
+          "flow_rate": "Nominaal debiet in m³/h. Controleer bij onverwachte COP ook de stroommeter en temperatuursensoren.",
           "flow_calibration": "Gebruikt het uit tapwateropwarmingen gemeten debiet in plaats van de constanten zodra er 3 geldige opwarmingen zijn. \"Alleen tapwater\" is de veilige keuze; \"beide\" veronderstelt dat de circulatiepomp bij verwarmen even snel draait.",
           "dhw_tank_volume_l": "Liters van de tapwaterboiler (niet het buffervat). 0 = geen kalibratie. Elke tapwateropwarming wordt geëvalueerd: temperatuurstijging in de boiler tegenover het aanvoer/retour-verschil.",
           "power_entity": "Elektrisch vermogen van de warmtepomp, bijv. een Shelly. Vereist voor de COP.",
@@ -140,7 +140,10 @@
           "enable_writes": "Standaard uit. Vereist voor de instellingsentiteiten, de herstelservice en parameter_setzen.",
           "settings_interval": "Instellingen veranderen zelden, 900 is ruim voldoende.",
           "backup_interval_h": "Een wijziging wordt altijd direct geback-upt, dit is alleen de hartslag in rust.",
-          "backup_keep": "0 = onbeperkt. Back-ups van vóór een schrijfactie of herstel worden nooit verwijderd."
+          "backup_keep": "0 = onbeperkt. Back-ups van vóór een schrijfactie of herstel worden nooit verwijderd.",
+          "fixed_price": "Voer EUR/kWh in, bijvoorbeeld 0,2613. Een prijssensor heeft voorrang.",
+          "pv_surplus": "Gebruik de positieve netto teruglevering in watt.",
+          "weather_entity": "Vochtigheid en uurverwachting. Aparte sensoren hebben voorrang."
         },
         "sections": {
           "messung": {
@@ -157,19 +160,11 @@
               "dhw_margin_k": "Drempel warmtapwater",
               "mode_source_entity": "Bron voor bedrijfsmodus",
               "heat_meter": "Brutowarmte (kWh)",
-              "price_sensor": "Stroomprijs (EUR/kWh)",
-              "pv_surplus": "Zonneoverschot (W)",
-              "humidity_sensor": "Luchtvochtigheid buiten (%)",
-              "forecast_sensor": "Temperatuurverwachting (°C)",
-              "circuit_l": "Effectieve circuitinhoud (l)",
-              "reference_price": "Referentietarief (EUR/kWh)",
-              "pv_threshold": "Zonnedrempel (W)",
-              "fixed_price": "Vaste prijs zonder prijssensor (EUR/kWh)",
-              "weather_entity": "Weer voor vochtigheid en uurverwachting"
+              "circuit_l": "Effectieve circuitinhoud (l)"
             },
             "data_description": {
               "model": "De keuze vult het nominale debiet uit het datablad in.",
-              "flow_rate": "Thermisch vermogen en COP worden hiermee berekend. Een COP onder 1 betekent dat de waarde te laag is.",
+              "flow_rate": "Nominaal debiet in m³/h. Controleer bij onverwachte COP ook de stroommeter en temperatuursensoren.",
               "flow_calibration": "Gebruikt het uit tapwateropwarmingen gemeten debiet in plaats van de constanten zodra er 3 geldige opwarmingen zijn. \"Alleen tapwater\" is de veilige keuze; \"beide\" veronderstelt dat de circulatiepomp bij verwarmen even snel draait.",
               "dhw_tank_volume_l": "Liters van de tapwaterboiler (niet het buffervat). 0 = geen kalibratie. Elke tapwateropwarming wordt geëvalueerd: temperatuurstijging in de boiler tegenover het aanvoer/retour-verschil.",
               "power_entity": "Elektrisch vermogen van de warmtepomp, bijv. een Shelly. Vereist voor de COP.",
@@ -179,6 +174,24 @@
               "mode_source_entity": "Sinds v2.4.0 overbodig, het toestel meldt de modus zelf."
             },
             "description": "Basis voor thermisch vermogen en COP."
+          },
+          "tarif": {
+            "name": "Stroomtarief, zon en weer",
+            "data": {
+              "price_sensor": "Stroomprijs (EUR/kWh)",
+              "fixed_price": "Vaste prijs zonder prijssensor (EUR/kWh)",
+              "reference_price": "Referentietarief (EUR/kWh)",
+              "pv_surplus": "Zonneoverschot (W)",
+              "pv_threshold": "Zonnedrempel (W)",
+              "weather_entity": "Weer voor vochtigheid en uurverwachting",
+              "humidity_sensor": "Luchtvochtigheid buiten (%)",
+              "forecast_sensor": "Temperatuurverwachting (°C)"
+            },
+            "data_description": {
+              "fixed_price": "Voer EUR/kWh in, bijvoorbeeld 0,2613. Een prijssensor heeft voorrang.",
+              "pv_surplus": "Gebruik de positieve netto teruglevering in watt.",
+              "weather_entity": "Vochtigheid en uurverwachting. Aparte sensoren hebben voorrang."
+            }
           },
           "dashboard": {
             "name": "Dashboard",
@@ -207,7 +220,7 @@
             }
           },
           "verbindung": {
-            "name": "Verbinding met het portaal",
+            "name": "Verbinding en lokale sensoren",
             "data": {
               "base_url": "Portaal-URL",
               "scan_interval": "Update-interval (seconden)",
@@ -242,6 +255,15 @@
         "aus": "Uit (alleen constanten)",
         "warmwasser": "Alleen tapwater",
         "beide": "Tapwater en verwarming"
+      }
+    },
+    "history_mode": {
+      "options": {
+        "preview": "Voorbeeld",
+        "apply": "Statistiek maken",
+        "status": "Status",
+        "pause": "Pauzeren",
+        "resume": "Hervatten"
       }
     }
   },
@@ -952,6 +974,36 @@
         },
         "minuten": {
           "name": "Minuten"
+        }
+      }
+    },
+    "historie": {
+      "name": "Verbruik reconstrueren",
+      "description": "Alleen beheerders. Controleer eerst het voorbeeld. Geef hele ISO-uren met UTC-offset op.",
+      "fields": {
+        "modus": {
+          "name": "Actie"
+        },
+        "eintrag": {
+          "name": "Item-ID"
+        },
+        "phase": {
+          "name": "Voorheen negatief fasevermogen (W)"
+        },
+        "start": {
+          "name": "Eerste uur"
+        },
+        "ende": {
+          "name": "Begin van omschakeluur"
+        },
+        "fehlmenge": {
+          "name": "Totaal ontbrekend verbruik"
+        },
+        "teilmenge": {
+          "name": "Waarvan tijdens omschakeluur"
+        },
+        "preis": {
+          "name": "Referentieprijs"
         }
       }
     }

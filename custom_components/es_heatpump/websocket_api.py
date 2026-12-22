@@ -179,6 +179,9 @@ def ws_analysis_config(
         return registry.async_get_entity_id(plattform, DOMAIN, unique_id)
 
     antwort = analyse_konfiguration(finde, benutzer, optionen)
+    if buendel and (correction := buendel.get("correction")) and correction.report:
+        antwort["corrected"] = correction.report["statistic_id"]
+        antwort["corrected_until"] = correction.report["until"]
     for schluessel, (endung, slug) in VERLAUF_REIHEN.items():
         gefunden = finde(f"{DOMAIN}_{benutzer}_{endung}") if benutzer else None
         antwort[schluessel] = gefunden or f"sensor.es_hp_{slug}"

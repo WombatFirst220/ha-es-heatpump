@@ -2,7 +2,8 @@
   "domain": "es_heatpump",
   "name": "ES Heatpump (myheatpump.com)",
   "after_dependencies": [
-    "lovelace"
+    "lovelace",
+    "recorder"
   ],
   "categories": ["climate.heat_pumps_air_conditioning"],
   "codeowners": [
@@ -17,5 +18,5 @@
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/WombatFirst220/ha-es-heatpump/issues",
   "requirements": [],
-  "version": "5.0.0"
+  "version": "5.1.0"
 }

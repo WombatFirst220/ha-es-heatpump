@@ -173,6 +173,10 @@ async def async_setup_entry(
 
     monitor = Monitor(hass, entry, bilanz)
     await monitor.load()
+    from .correction import Correction
+    correction = _daten["correction"] = Correction(hass, entry)
+    await correction.load()
+    monitor.correction = correction
     bilanz.monitor = monitor
     bilanz.kalibrierung.kreis_l = float(entry.options.get("circuit_l", 0))
     entities: list[SensorEntity] = [

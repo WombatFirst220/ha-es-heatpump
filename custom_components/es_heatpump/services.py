@@ -137,6 +137,14 @@ async def async_registriere_dienste(hass: HomeAssistant) -> None:
     if hass.services.has_service(DOMAIN, SERVICE_BACKUP_LIST):
         return
 
+    from homeassistant.helpers.service import async_register_admin_service
+    from .correction import SCHEMA, SERVICE
+
+    async def historie(call):
+        return await _hole_daten(hass, call)["correction"].execute(call.data)
+
+    async_register_admin_service(hass, DOMAIN, SERVICE, historie, SCHEMA, SupportsResponse.ONLY)
+
     # ── Sichern ───────────────────────────────────────────────────────
     async def sicherung_erstellen(call: ServiceCall) -> ServiceResponse:
         daten = _hole_daten(hass, call)
@@ -303,7 +311,7 @@ async def async_registriere_dienste(hass: HomeAssistant) -> None:
 
 def async_entferne_dienste(hass: HomeAssistant) -> None:
     for name in (
-        "warmwasser_temporaer",
+        "historie", "warmwasser_temporaer",
         SERVICE_BACKUP_CREATE, SERVICE_BACKUP_LIST, SERVICE_BACKUP_SHOW,
         SERVICE_BACKUP_DIFF, SERVICE_BACKUP_RESTORE, SERVICE_BACKUP_DELETE,
         SERVICE_BACKUP_EXPORT, SERVICE_SET_PARAMETER,
