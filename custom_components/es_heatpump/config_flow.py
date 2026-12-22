@@ -568,7 +568,7 @@ OPTION_SECTIONS: list[tuple[str, bool]] = [
     (SEC_VERBINDUNG, True),
 ]
 
-_ENTITY_KEYS = (CONF_POWER_ENTITY, CONF_ENERGY_ENTITY, CONF_MODE_SOURCE, CONF_FLOW_ENTITY, *INPUTS)
+_ENTITY_KEYS = (CONF_POWER_ENTITY, CONF_ENERGY_ENTITY, CONF_MODE_SOURCE, CONF_FLOW_ENTITY, 'weather_entity', *INPUTS)
 
 
 def _flatten(user_input: dict[str, Any]) -> dict[str, Any]:
@@ -713,6 +713,10 @@ class ESHeatpumpOptionsFlow(config_entries.OptionsFlow):
         })
         felder[SEC_MESSUNG].update({
             **dict(entity(key) for key in INPUTS if not key.startswith("local_")),
+            vol.Optional("weather_entity",description={"suggested_value":w("weather_entity") or None}):
+                EntitySelector(EntitySelectorConfig(domain="weather")),
+            vol.Optional("fixed_price",description={"suggested_value":w("fixed_price")}):
+                vol.All(vol.Coerce(float),vol.Range(min=0,max=10)),
             vol.Optional("circuit_l", default=w("circuit_l", 0)):
                 vol.All(vol.Coerce(float), vol.Range(min=0, max=200)),
             vol.Optional("reference_price", default=w("reference_price", 0.30)):

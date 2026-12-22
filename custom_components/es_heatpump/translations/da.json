@@ -121,7 +121,9 @@
           "local_par24": "Ude °C",
           "local_par11": "Rum °C",
           "source_mode": "Målekilde",
-          "local_max_age": "Maksimal alder (s)"
+          "local_max_age": "Maksimal alder (s)",
+          "fixed_price": "Fast pris uden prissensor (EUR/kWh)",
+          "weather_entity": "Vejr for fugtighed og timeprognose"
         },
         "data_description": {
           "model": "Valget udfylder det nominelle flow fra databladet.",
@@ -161,7 +163,9 @@
               "forecast_sensor": "Temperaturprognose (°C)",
               "circuit_l": "Effektivt kredsvolumen (l)",
               "reference_price": "Referencepris (EUR/kWh)",
-              "pv_threshold": "Solgrænse (W)"
+              "pv_threshold": "Solgrænse (W)",
+              "fixed_price": "Fast pris uden prissensor (EUR/kWh)",
+              "weather_entity": "Vejr for fugtighed og timeprognose"
             },
             "data_description": {
               "model": "Valget udfylder det nominelle flow fra databladet.",

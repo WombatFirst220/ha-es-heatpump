@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import math
 from statistics import median
 from datetime import datetime, timedelta, timezone
@@ -29,9 +30,34 @@ class Monitor:
         self.issue = None
         self.signature = None
         self.changed = 0
+        self.forecast = None
+        self.next_weather = 0
 
     async def load(self):
         self.model = Performance(await self.store.async_load())
+
+    async def _forecast(self, entity_id):
+        """Cache the next hourly forecast without blocking a heat pump update."""
+        try:
+            async with asyncio.timeout(15):
+                response = await self.hass.services.async_call(
+                    "weather",
+                    "get_forecasts",
+                    {"entity_id": entity_id, "type": "hourly"},
+                    blocking=True,
+                    return_response=True,
+                )
+            now = dt_util.utcnow()
+            for item in response[entity_id]["forecast"]:
+                stamp = dt_util.parse_datetime(item["datetime"])
+                if stamp and now < stamp <= now + timedelta(hours=2):
+                    value = float(item["temperature"])
+                    if math.isfinite(value):
+                        self.forecast = (stamp.timestamp(), value)
+                    break
+        except Exception:
+            # Weather data is optional. Leave the last forecast to expire.
+            return
 
     async def flush(self):
         if self.pending:
@@ -80,9 +106,31 @@ class Monitor:
             self.signature = sig
         age = int(t - self.changed)
         price = self.read("price_sensor", "EUR/kWh")
+        if not self.options.get("price_sensor"):
+            price = self.options.get("fixed_price")
         pv = self.read("pv_surplus", "W")
         forecast = self.read("forecast_sensor", "°C")
         humidity = self.read("humidity_sensor", "%")
+        weather = self.state("weather_entity")
+        if weather and weather.state not in ("unknown", "unavailable"):
+            stamp = getattr(weather, "last_reported", None) or weather.last_updated
+            if (
+                not self.options.get("humidity_sensor")
+                and t - stamp.timestamp() <= 7200
+            ):
+                try:
+                    humidity = float(weather.attributes.get("humidity"))
+                except (TypeError, ValueError):
+                    humidity = None
+            if (
+                not self.options.get("forecast_sensor")
+                and weather.attributes.get("temperature_unit") == "°C"
+            ):
+                if self.forecast and self.forecast[0] > t:
+                    forecast = self.forecast[1]
+                if t >= self.next_weather:
+                    self.next_weather = t + 900
+                    self.hass.async_create_task(self._forecast(weather.entity_id))
         if humidity is not None and not 0 <= humidity <= 100:
             humidity = None
         meter = self.state("heat_meter")
@@ -157,7 +205,11 @@ class Monitor:
         if pv is not None and pv >= self.options.get("pv_threshold", 2000):
             window = "solar"
         elif price is not None:
-            window = "cheap" if price < ref else "regular"
+            window = (
+                "cheap"
+                if self.options.get("price_sensor") and price < ref
+                else "regular"
+            )
         elif pv is not None:
             window = "regular"
         if settings.timer and settings.timer["until"] < t:
@@ -202,6 +254,7 @@ class Monitor:
                 "konfigurationswechsel": bool(boundary),
             },
             "abtauungen_heute": {
+                "aussenfeuchte": humidity,
                 "temperatur_feuchte": m.db.get("climate", {}),
                 "warnschwelle": threshold,
             },

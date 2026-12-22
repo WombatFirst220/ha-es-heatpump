@@ -98,8 +98,8 @@ Der zweite Testlauf nutzt Python 3.13, `homeassistant==2025.10.4` und `pycares<5
 
 | Lokale Prüfung | Ergebnis |
 |---|---|
-| Core 2025.10.4 mit Python 3.13 | 293 Tests bestanden |
-| Core 2026.12.3 mit Python 3.14 | 293 Tests bestanden |
+| Core 2025.10.4 mit Python 3.13 | 294 Tests bestanden |
+| Core 2026.12.3 mit Python 3.14 | 294 Tests bestanden |
 | `tests/core_smoke.py` auf Core 2026.12.3 | Lokaler Config Flow, Start, Entladen, erneutes Laden, Cloud-Geräteauswahl, Optionen, Dashboard-Templates und Blueprint-Schema geprüft |
 | Statische Prüfung | Ruff F401/F821, JavaScript-Syntax und Git-Leerraumprüfung |
 

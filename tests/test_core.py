@@ -225,3 +225,65 @@ def test_unconfirmed_write_and_storage_error(tmp_path, monkeypatch):
         assert not portal.writes
 
     asyncio.run(run())
+
+
+def test_weather_and_fixed_price(tmp_path):
+    from datetime import timedelta
+    from homeassistant.util import dt as dt_util
+    from custom_components.es_heatpump.monitoring import Monitor
+    from custom_components.es_heatpump.balance import EnergieBilanz
+
+    async def run():
+        hass, api, _ = coordinator(tmp_path)
+        await api.async_refresh()
+        hass.states.async_set(
+            "weather.home", "cloudy", {"temperature_unit": "°C", "humidity": 88}
+        )
+        hass.states.async_set("sensor.el", 100, {"unit_of_measurement": "kWh"})
+        entry = SimpleNamespace(
+            entry_id="e",
+            data={},
+            options={
+                "weather_entity": "weather.home",
+                "fixed_price": 0.25,
+                "energy_entity": "sensor.el",
+            },
+        )
+        hass.data["es_heatpump"] = {
+            "e": {"settings": SimpleNamespace(timer=None, data={})}
+        }
+        balance = EnergieBilanz(
+            hass, api, None, None, 8, 2, 2, None, energy_entity="sensor.el"
+        )
+        m = Monitor(hass, entry, balance)
+        await m.load()
+        now = dt_util.utcnow()
+
+        async def answer(call):
+            return {
+                "weather.home": {
+                    "forecast": [
+                        {
+                            "datetime": (now + timedelta(minutes=30)).isoformat(),
+                            "temperature": 8,
+                        }
+                    ]
+                }
+            }
+
+        from homeassistant.core import SupportsResponse
+
+        hass.services.async_register(
+            "weather", "get_forecasts", answer, supports_response=SupportsResponse.ONLY
+        )
+        m.update(now.timestamp(), "Heizen", 5000, 2, None)
+        await hass.async_block_till_done()
+        hass.states.async_set("sensor.el", 100.1, {"unit_of_measurement": "kWh"})
+        m.update(now.timestamp() + 60, "Heizen", 5000, 2, None)
+        assert m.attributes["ladefenster"]["prognose_c"] == 8
+        assert m.attributes["abtauungen_heute"]["aussenfeuchte"] == 88
+        assert m.values["stromkosten"] == pytest.approx(0.025)
+        assert m.values["ladefenster"] == "regular"
+        await m.flush()
+
+    asyncio.run(run())

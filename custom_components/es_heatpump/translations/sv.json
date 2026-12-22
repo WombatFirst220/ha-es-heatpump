@@ -121,7 +121,9 @@
           "local_par24": "Ute °C",
           "local_par11": "Rum °C",
           "source_mode": "Mätkälla",
-          "local_max_age": "Högsta ålder (s)"
+          "local_max_age": "Högsta ålder (s)",
+          "fixed_price": "Fast pris utan prissensor (EUR/kWh)",
+          "weather_entity": "Väder för fuktighet och timprognos"
         },
         "data_description": {
           "model": "Valet fyller i det nominella flödet från databladet.",
@@ -161,7 +163,9 @@
               "forecast_sensor": "Temperaturprognos (°C)",
               "circuit_l": "Effektiv kretsvolym (l)",
               "reference_price": "Referenspris (EUR/kWh)",
-              "pv_threshold": "Solgräns (W)"
+              "pv_threshold": "Solgräns (W)",
+              "fixed_price": "Fast pris utan prissensor (EUR/kWh)",
+              "weather_entity": "Väder för fuktighet och timprognos"
             },
             "data_description": {
               "model": "Valet fyller i det nominella flödet från databladet.",

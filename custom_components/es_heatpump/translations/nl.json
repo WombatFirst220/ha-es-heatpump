@@ -121,7 +121,9 @@
           "local_par24": "Buiten °C",
           "local_par11": "Kamer °C",
           "source_mode": "Meetbron",
-          "local_max_age": "Maximale leeftijd (s)"
+          "local_max_age": "Maximale leeftijd (s)",
+          "fixed_price": "Vaste prijs zonder prijssensor (EUR/kWh)",
+          "weather_entity": "Weer voor vochtigheid en uurverwachting"
         },
         "data_description": {
           "model": "De keuze vult het nominale debiet uit het datablad in.",
@@ -161,7 +163,9 @@
               "forecast_sensor": "Temperatuurverwachting (°C)",
               "circuit_l": "Effectieve circuitinhoud (l)",
               "reference_price": "Referentietarief (EUR/kWh)",
-              "pv_threshold": "Zonnedrempel (W)"
+              "pv_threshold": "Zonnedrempel (W)",
+              "fixed_price": "Vaste prijs zonder prijssensor (EUR/kWh)",
+              "weather_entity": "Weer voor vochtigheid en uurverwachting"
             },
             "data_description": {
               "model": "De keuze vult het nominale debiet uit het datablad in.",

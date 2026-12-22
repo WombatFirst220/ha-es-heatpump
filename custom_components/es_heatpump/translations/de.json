@@ -121,7 +121,9 @@
           "local_par24": "Außen °C",
           "local_par11": "Raum °C",
           "source_mode": "Messwertquelle",
-          "local_max_age": "Maximales Alter (s)"
+          "local_max_age": "Maximales Alter (s)",
+          "fixed_price": "Festpreis ohne Preissensor (EUR/kWh)",
+          "weather_entity": "Wetter für Feuchte und Stundenprognose"
         },
         "data_description": {
           "model": "Die Auswahl setzt den Nennvolumenstrom aus dem Datenblatt.",
@@ -161,7 +163,9 @@
               "forecast_sensor": "Temperaturprognose (°C)",
               "circuit_l": "Wirksames Kreisvolumen (l)",
               "reference_price": "Referenztarif (EUR/kWh)",
-              "pv_threshold": "PV-Schwelle (W)"
+              "pv_threshold": "PV-Schwelle (W)",
+              "fixed_price": "Festpreis ohne Preissensor (EUR/kWh)",
+              "weather_entity": "Wetter für Feuchte und Stundenprognose"
             },
             "data_description": {
               "model": "Die Auswahl setzt den Nennvolumenstrom aus dem Datenblatt.",

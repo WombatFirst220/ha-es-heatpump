@@ -121,7 +121,9 @@
           "local_par24": "Outdoor °C",
           "local_par11": "Room °C",
           "source_mode": "Measurement source",
-          "local_max_age": "Maximum age (s)"
+          "local_max_age": "Maximum age (s)",
+          "fixed_price": "Fixed price without price sensor (EUR/kWh)",
+          "weather_entity": "Weather for humidity and hourly forecast"
         },
         "data_description": {
           "model": "Selecting it fills in the datasheet nominal flow rate.",
@@ -161,7 +163,9 @@
               "forecast_sensor": "Outdoor forecast (°C)",
               "circuit_l": "Effective circuit volume (l)",
               "reference_price": "Reference tariff (EUR/kWh)",
-              "pv_threshold": "PV threshold (W)"
+              "pv_threshold": "PV threshold (W)",
+              "fixed_price": "Fixed price without price sensor (EUR/kWh)",
+              "weather_entity": "Weather for humidity and hourly forecast"
             },
             "data_description": {
               "model": "Selecting it fills in the datasheet nominal flow rate.",
