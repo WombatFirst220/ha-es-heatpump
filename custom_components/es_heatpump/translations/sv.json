@@ -19,7 +19,7 @@
       },
       "cloud": {
         "title": "ES Värmepump – Inloggningsuppgifter",
-        "description": "Ange dina inloggningsuppgifter för myheatpump.com-portalen. Integrationen loggar in automatiskt och hämtar alla sensordata. Har du ett EU-konto? Välj https://eu.myheatpump.com i listan.",
+        "description": "Ange dina inloggningsuppgifter för myheatpump.com-portalen. Integrationen loggar in automatiskt och hämtar alla sensordata. Har du ett EU-konto? Välj eu.myheatpump.com i listan.",
         "data": {
           "username": "Användarnamn (e-postadress)",
           "password": "Lösenord",
@@ -69,7 +69,7 @@
     },
     "error": {
       "invalid_auth": "Inloggning misslyckades — fel användarnamn eller lösenord.",
-      "cannot_connect": "Anslutning till portalen misslyckades. Kontrollera URL (EU-användare: https://eu.myheatpump.com) och nätverket.",
+      "cannot_connect": "Anslutning till portalen misslyckades. Kontrollera URL (EU-användare: eu.myheatpump.com) och nätverket.",
       "unknown": "Okänt fel — kontrollera Home Assistant-loggarna.",
       "invalid_local": "Kontrollera givare, enheter och ålder."
     },

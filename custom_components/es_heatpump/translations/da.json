@@ -19,7 +19,7 @@
       },
       "cloud": {
         "title": "ES Varmepumpe – Loginoplysninger",
-        "description": "Indtast dine loginoplysninger til myheatpump.com-portalen. Integrationen logger ind automatisk og henter alle sensordata. Har du en EU-konto? Vælg https://eu.myheatpump.com fra listen.",
+        "description": "Indtast dine loginoplysninger til myheatpump.com-portalen. Integrationen logger ind automatisk og henter alle sensordata. Har du en EU-konto? Vælg eu.myheatpump.com fra listen.",
         "data": {
           "username": "Brugernavn (e-mailadresse)",
           "password": "Adgangskode",
@@ -69,7 +69,7 @@
     },
     "error": {
       "invalid_auth": "Login mislykkedes — forkert brugernavn eller adgangskode.",
-      "cannot_connect": "Forbindelse til portalen mislykkedes. Tjek URL (EU-brugere: https://eu.myheatpump.com) og dit netværk.",
+      "cannot_connect": "Forbindelse til portalen mislykkedes. Tjek URL (EU-brugere: eu.myheatpump.com) og dit netværk.",
       "unknown": "Ukendt fejl — tjek Home Assistant-loggene.",
       "invalid_local": "Kontrollér sensorer, enheder og alder."
     },

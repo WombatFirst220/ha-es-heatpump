@@ -19,7 +19,7 @@
       },
       "cloud": {
         "title": "ES Warmtepomp – Inloggegevens",
-        "description": "Voer je inloggegevens voor het myheatpump.com-portaal in. De integratie logt automatisch in en haalt alle sensorgegevens op. Heb je een EU-account? Kies https://eu.myheatpump.com uit het keuzemenu.",
+        "description": "Voer je inloggegevens voor het myheatpump.com-portaal in. De integratie logt automatisch in en haalt alle sensorgegevens op. Heb je een EU-account? Kies eu.myheatpump.com uit het keuzemenu.",
         "data": {
           "username": "Gebruikersnaam (e-mailadres)",
           "password": "Wachtwoord",
@@ -69,7 +69,7 @@
     },
     "error": {
       "invalid_auth": "Inloggen mislukt — controleer gebruikersnaam en wachtwoord.",
-      "cannot_connect": "Verbinding met portaal mislukt. Controleer de URL (EU-gebruikers: https://eu.myheatpump.com) en je netwerk.",
+      "cannot_connect": "Verbinding met portaal mislukt. Controleer de URL (EU-gebruikers: eu.myheatpump.com) en je netwerk.",
       "unknown": "Onbekende fout — bekijk de Home Assistant logs.",
       "invalid_local": "Controleer sensoren, eenheden en ouderdom."
     },

@@ -19,7 +19,7 @@
       },
       "cloud": {
         "title": "ES Wärmepumpe – Zugangsdaten",
-        "description": "Gib deine Zugangsdaten für das myheatpump.com-Portal ein. Die Integration meldet sich automatisch an und ruft alle Sensordaten ab. EU-Account? Wähle https://eu.myheatpump.com im Dropdown.",
+        "description": "Gib deine Zugangsdaten für das myheatpump.com-Portal ein. Die Integration meldet sich automatisch an und ruft alle Sensordaten ab. EU-Account? Wähle eu.myheatpump.com im Dropdown.",
         "data": {
           "username": "Benutzername (E-Mail-Adresse)",
           "password": "Passwort",
@@ -69,7 +69,7 @@
     },
     "error": {
       "invalid_auth": "Anmeldung fehlgeschlagen – Benutzername oder Passwort falsch.",
-      "cannot_connect": "Verbindung zum Portal fehlgeschlagen. URL prüfen (EU-Nutzer: https://eu.myheatpump.com) und Netzwerk.",
+      "cannot_connect": "Verbindung zum Portal fehlgeschlagen. URL prüfen (EU-Nutzer: eu.myheatpump.com) und Netzwerk.",
       "unknown": "Unbekannter Fehler – bitte die Home-Assistant-Logs prüfen.",
       "invalid_local": "Lokale Sensoren, Einheiten und Aktualität prüfen."
     },

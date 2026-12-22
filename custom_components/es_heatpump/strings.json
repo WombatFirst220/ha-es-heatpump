@@ -19,7 +19,7 @@
       },
       "cloud": {
         "title": "ES Heat Pump – Credentials",
-        "description": "Enter your myheatpump.com portal credentials. The integration logs in automatically and fetches all sensor data. For EU portal accounts, pick https://eu.myheatpump.com from the dropdown.",
+        "description": "Enter your myheatpump.com portal credentials. The integration logs in automatically and fetches all sensor data. For EU portal accounts, pick eu.myheatpump.com from the dropdown.",
         "data": {
           "username": "Username (e-mail address)",
           "password": "Password",
@@ -69,7 +69,7 @@
     },
     "error": {
       "invalid_auth": "Login failed — wrong username or password.",
-      "cannot_connect": "Connection to portal failed. Check the URL (EU users: https://eu.myheatpump.com) and your network.",
+      "cannot_connect": "Connection to portal failed. Check the URL (EU users: eu.myheatpump.com) and your network.",
       "unknown": "Unknown error — please check the Home Assistant logs.",
       "invalid_local": "Check local sensors, units and freshness."
     },
